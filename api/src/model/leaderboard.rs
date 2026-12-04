@@ -49,6 +49,26 @@ impl From<&Row> for DepartedPlayer {
     }
 }
 
+/// A player's place on a game's current board.
+#[derive(Serialize)]
+pub struct BoardPlace {
+    pub player: String,
+    pub ign: String,
+    pub score: i32,
+    pub position: i32,
+}
+
+impl From<&Row> for BoardPlace {
+    fn from(row: &Row) -> Self {
+        Self {
+            player: row.get("player"),
+            ign: row.get("ign"),
+            score: row.get("score"),
+            position: row.get("position"),
+        }
+    }
+}
+
 #[derive(Serialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct Leaderboard {

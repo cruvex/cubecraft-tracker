@@ -1,7 +1,7 @@
 use crate::app::error::Result;
 use crate::db::interval::Days;
 use crate::model::game::Game;
-use crate::model::leaderboard::{DepartedPlayer, Leaderboard, LeaderboardRow};
+use crate::model::leaderboard::{BoardPlace, DepartedPlayer, Leaderboard, LeaderboardRow};
 use crate::model::population::{GamePopulation, GameReading};
 use crate::web::params::iso;
 use chrono::{DateTime, Utc};
@@ -112,6 +112,44 @@ impl GameService {
             timestamp: Some(iso(latest_at)),
             compare_timestamp: past_at.map(iso),
         })
+    }
+
+    /// The current board's places held by players whose current name is one of `igns`, case ignored.
+    pub async fn board_places(&self, game_id: i32, igns: &[String]) -> Result<Vec<BoardPlace>> {
+        if igns.is_empty() {
+            return Ok(Vec::new());
+        }
+
+        let con = self.db_pool.get().await?;
+        let lowered: Vec<String> = igns.iter().map(|ign| ign.to_lowercase()).collect();
+
+        let stmt = con
+            .prepare_cached(
+                "WITH cur AS (
+                   SELECT player, score, position
+                   FROM player_scores
+                   WHERE game_id = $1::int AND last_seen IS NULL
+                 ),
+                 named AS (
+                   SELECT DISTINCT ON (i.player_uuid) i.player_uuid, i.player_ign
+                   FROM ign_history i
+                   JOIN cur ON cur.player = i.player_uuid
+                   ORDER BY i.player_uuid, i.id DESC
+                 )
+                 SELECT cur.player::text AS player, named.player_ign AS ign, cur.score, cur.position
+                 FROM cur
+                 JOIN named ON named.player_uuid = cur.player
+                 WHERE LOWER(named.player_ign) = ANY($2::text[])
+                 ORDER BY cur.position",
+            )
+            .await?;
+
+        Ok(con
+            .query(&stmt, &[&game_id, &lowered])
+            .await?
+            .iter()
+            .map(BoardPlace::from)
+            .collect())
     }
 
     /// Per-game readings bucketed to their last value: an average would invent counts never observed.

@@ -1,7 +1,7 @@
 use crate::app::error::{AppError, Result};
 use crate::app::state::AppState;
 use crate::model::game::Game;
-use crate::model::leaderboard::Leaderboard;
+use crate::model::leaderboard::{BoardPlace, Leaderboard};
 use crate::model::population::GamePopulation;
 use crate::model::score::{PlayerHistory, PlayerScores, TopGainer, TopGainerMonth};
 use crate::service::{Bounds, GameService, PlayerService, ScoreService};
@@ -14,6 +14,10 @@ pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/api/games", get(games))
         .route("/api/games/{game_id}/leaderboard", get(leaderboard))
+        .route(
+            "/api/games/{game_id}/leaderboard/players",
+            get(leaderboard_players),
+        )
         .route("/api/games/{game_id}/population", get(population))
         .route("/api/games/{game_id}/top-gainers", get(top_gainers))
         .route(
@@ -43,6 +47,31 @@ async fn leaderboard(
     Ok(Json(
         game.leaderboard(id, params.number("days", 30.0)).await?,
     ))
+}
+
+// The current places of the given players (?igns=a,b,c), such as everyone in a lobby.
+async fn leaderboard_players(
+    Path(id): Path<String>,
+    Query(params): Query<Params>,
+    State(game): State<GameService>,
+) -> Result<Json<Vec<BoardPlace>>> {
+    const MAX_IGNS: usize = 200;
+
+    let id = game_id(&id)?;
+    let igns: Vec<String> = params
+        .get("igns")
+        .unwrap_or_default()
+        .split(',')
+        .map(str::trim)
+        .filter(|ign| !ign.is_empty())
+        .map(str::to_string)
+        .collect();
+
+    if igns.len() > MAX_IGNS {
+        return Err(AppError::BadRequest("Too many igns"));
+    }
+
+    Ok(Json(game.board_places(id, &igns).await?))
 }
 
 // Clamped, unlike other routes: this table grows by the minute and would scan the lot.
