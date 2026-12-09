@@ -6,6 +6,11 @@ use tracing::{info, warn};
 
 const GAMES_JSON: &str = include_str!("../../games.json");
 
+const MODES: [&str; 2] = ["solo", "team"];
+
+// The Cubepanion flags the CubeCraft Plus mod uses; add one here when it starts using another.
+const FLAGS: [&str; 2] = ["no_pre_game_state", "cooldowns"];
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct GameDefinition {
@@ -19,6 +24,9 @@ struct GameDefinition {
     has_leaderboard: bool,
     // The name the Games menu shows, minus decorations; null for a game that is not on the network.
     menu_name: Option<String>,
+    // Null for a game that is not a match, such as a lobby.
+    mode: Option<String>,
+    flags: Vec<String>,
 }
 
 fn parse_games(json: &str) -> Result<Vec<GameDefinition>, Box<dyn Error>> {
@@ -31,6 +39,12 @@ fn parse_games(json: &str) -> Result<Vec<GameDefinition>, Box<dyn Error>> {
         let blank_menu_name = game.menu_name.as_ref().is_some_and(String::is_empty);
         if game.id <= 0 || game.name.is_empty() || game.display_name.is_empty() || blank_menu_name {
             return Err(format!("games.json has an invalid entry for game {}", game.id).into());
+        }
+        if game.mode.as_deref().is_some_and(|mode| !MODES.contains(&mode)) {
+            return Err(format!("games.json has an unknown mode for game {}", game.id).into());
+        }
+        if let Some(flag) = game.flags.iter().find(|flag| !FLAGS.contains(&flag.as_str())) {
+            return Err(format!("games.json has an unknown flag {flag} for game {}", game.id).into());
         }
         if !ids.insert(game.id) {
             return Err(format!("games.json repeats {}", game.id).into());
@@ -61,15 +75,17 @@ pub async fn sync_games(db_pool: &Pool) -> Result<(), Box<dyn Error>> {
 
     let upsert = tx
         .prepare(
-            "INSERT INTO games (id, name, display_name, score_type, active, has_leaderboard, menu_name)
-             VALUES ($1::int, $2::text, $3::text, $4::text, $5::bool, $6::bool, $7::text)
+            "INSERT INTO games (id, name, display_name, score_type, active, has_leaderboard, menu_name, mode, flags)
+             VALUES ($1::int, $2::text, $3::text, $4::text, $5::bool, $6::bool, $7::text, $8::text, $9::text[])
              ON CONFLICT (id) DO UPDATE
                SET name            = EXCLUDED.name,
                    display_name    = EXCLUDED.display_name,
                    score_type      = EXCLUDED.score_type,
                    active          = EXCLUDED.active,
                    has_leaderboard = EXCLUDED.has_leaderboard,
-                   menu_name       = EXCLUDED.menu_name",
+                   menu_name       = EXCLUDED.menu_name,
+                   mode            = EXCLUDED.mode,
+                   flags           = EXCLUDED.flags",
         )
         .await?;
 
@@ -84,6 +100,8 @@ pub async fn sync_games(db_pool: &Pool) -> Result<(), Box<dyn Error>> {
                 &game.active,
                 &game.has_leaderboard,
                 &game.menu_name,
+                &game.mode,
+                &game.flags,
             ],
         )
         .await?;
@@ -112,7 +130,7 @@ mod tests {
 
     fn entry(id: i32, menu_name: &str) -> String {
         format!(
-            r#"{{ "id": {id}, "name": "a", "displayName": "a", "scoreType": "", "active": true, "hasLeaderboard": true, "menuName": "{menu_name}" }}"#
+            r#"{{ "id": {id}, "name": "a", "displayName": "a", "scoreType": "", "active": true, "hasLeaderboard": true, "menuName": "{menu_name}", "mode": "solo", "flags": ["cooldowns"] }}"#
         )
     }
 
@@ -131,6 +149,24 @@ mod tests {
     fn rejects_a_repeated_menu_name() {
         let json = format!("[{}, {}]", entry(1, "A"), entry(2, "A"));
         assert!(parse_games(&json).is_err());
+    }
+
+    #[test]
+    fn rejects_an_unknown_mode() {
+        let json = format!("[{}]", entry(1, "A").replace("\"solo\"", "\"duo\""));
+        assert!(parse_games(&json).is_err());
+    }
+
+    #[test]
+    fn rejects_an_unknown_flag() {
+        let json = format!("[{}]", entry(1, "A").replace("cooldowns", "mega_game"));
+        assert!(parse_games(&json).is_err());
+    }
+
+    #[test]
+    fn accepts_no_mode() {
+        let json = format!("[{}]", entry(1, "A").replace("\"solo\"", "null"));
+        assert!(parse_games(&json).is_ok());
     }
 
     #[test]

@@ -23,7 +23,7 @@ impl GameService {
 
         let stmt = con
             .prepare_cached(
-                "SELECT id, name, display_name, active, score_type, last_read_at
+                "SELECT id, name, display_name, active, score_type, mode, flags, last_read_at
                  FROM games
                  WHERE last_read_at IS NOT NULL
                  ORDER BY name",
