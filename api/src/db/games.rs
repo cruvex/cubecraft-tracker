@@ -17,6 +17,8 @@ struct GameDefinition {
     id: i32,
     name: String,
     display_name: String,
+    // Other names players use for the game, such as "bw"; none may belong to two games.
+    aliases: Vec<String>,
     score_type: String,
     // On the network, so the scraper expects its player count in the Games menu every run.
     active: bool,
@@ -34,6 +36,7 @@ fn parse_games(json: &str) -> Result<Vec<GameDefinition>, Box<dyn Error>> {
 
     let mut ids = HashSet::new();
     let mut menu_names = HashSet::new();
+    let mut aliases = HashSet::new();
 
     for game in &games {
         let blank_menu_name = game.menu_name.as_ref().is_some_and(String::is_empty);
@@ -45,6 +48,14 @@ fn parse_games(json: &str) -> Result<Vec<GameDefinition>, Box<dyn Error>> {
         }
         if let Some(flag) = game.flags.iter().find(|flag| !FLAGS.contains(&flag.as_str())) {
             return Err(format!("games.json has an unknown flag {flag} for game {}", game.id).into());
+        }
+        for alias in &game.aliases {
+            if alias.trim().is_empty() {
+                return Err(format!("games.json has a blank alias for game {}", game.id).into());
+            }
+            if !aliases.insert(alias.to_lowercase()) {
+                return Err(format!("games.json repeats the alias {alias}").into());
+            }
         }
         if !ids.insert(game.id) {
             return Err(format!("games.json repeats {}", game.id).into());
@@ -75,8 +86,8 @@ pub async fn sync_games(db_pool: &Pool) -> Result<(), Box<dyn Error>> {
 
     let upsert = tx
         .prepare(
-            "INSERT INTO games (id, name, display_name, score_type, active, has_leaderboard, menu_name, mode, flags)
-             VALUES ($1::int, $2::text, $3::text, $4::text, $5::bool, $6::bool, $7::text, $8::text, $9::text[])
+            "INSERT INTO games (id, name, display_name, score_type, active, has_leaderboard, menu_name, mode, flags, aliases)
+             VALUES ($1::int, $2::text, $3::text, $4::text, $5::bool, $6::bool, $7::text, $8::text, $9::text[], $10::text[])
              ON CONFLICT (id) DO UPDATE
                SET name            = EXCLUDED.name,
                    display_name    = EXCLUDED.display_name,
@@ -85,7 +96,8 @@ pub async fn sync_games(db_pool: &Pool) -> Result<(), Box<dyn Error>> {
                    has_leaderboard = EXCLUDED.has_leaderboard,
                    menu_name       = EXCLUDED.menu_name,
                    mode            = EXCLUDED.mode,
-                   flags           = EXCLUDED.flags",
+                   flags           = EXCLUDED.flags,
+                   aliases         = EXCLUDED.aliases",
         )
         .await?;
 
@@ -102,6 +114,7 @@ pub async fn sync_games(db_pool: &Pool) -> Result<(), Box<dyn Error>> {
                 &game.menu_name,
                 &game.mode,
                 &game.flags,
+                &game.aliases,
             ],
         )
         .await?;
@@ -130,7 +143,7 @@ mod tests {
 
     fn entry(id: i32, menu_name: &str) -> String {
         format!(
-            r#"{{ "id": {id}, "name": "a", "displayName": "a", "scoreType": "", "active": true, "hasLeaderboard": true, "menuName": "{menu_name}", "mode": "solo", "flags": ["cooldowns"] }}"#
+            r#"{{ "id": {id}, "name": "a", "displayName": "a", "aliases": ["{menu_name}"], "scoreType": "", "active": true, "hasLeaderboard": true, "menuName": "{menu_name}", "mode": "solo", "flags": ["cooldowns"] }}"#
         )
     }
 
@@ -160,6 +173,12 @@ mod tests {
     #[test]
     fn rejects_an_unknown_flag() {
         let json = format!("[{}]", entry(1, "A").replace("cooldowns", "mega_game"));
+        assert!(parse_games(&json).is_err());
+    }
+
+    #[test]
+    fn rejects_an_alias_two_games_share() {
+        let json = format!("[{}, {}]", entry(1, "A"), entry(2, "B").replace(r#"["B"]"#, r#"["a"]"#));
         assert!(parse_games(&json).is_err());
     }
 
