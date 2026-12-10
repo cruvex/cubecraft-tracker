@@ -8,8 +8,8 @@ const GAMES_JSON: &str = include_str!("../../games.json");
 
 const MODES: [&str; 2] = ["solo", "team"];
 
-// The Cubepanion flags the CubeCraft Plus mod uses; add one here when it starts using another.
-const FLAGS: [&str; 2] = ["no_pre_game_state", "cooldowns"];
+// The Cubepanion flags the CubeCraft Plus mod uses, plus pre_lobby for Cubepanion's hasPreLobby.
+const FLAGS: [&str; 3] = ["no_pre_game_state", "cooldowns", "pre_lobby"];
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]

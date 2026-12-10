@@ -33,7 +33,7 @@
     "hasLeaderboard": true,
     "menuName": "BedWars",
     "mode": "team",
-    "flags": []
+    "flags": ["pre_lobby"]
   },
   {
     "id": 4,
@@ -129,7 +129,7 @@
     "hasLeaderboard": true,
     "menuName": "EggWars",
     "mode": "team",
-    "flags": ["cooldowns"]
+    "flags": ["cooldowns", "pre_lobby"]
   },
   {
     "id": 12,
