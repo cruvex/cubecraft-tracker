@@ -2,6 +2,7 @@ use crate::app::error::{AppError, Result};
 use crate::app::state::AppState;
 use crate::model::game::Game;
 use crate::model::leaderboard::{BoardPlace, Leaderboard};
+use crate::model::map::GameMap;
 use crate::model::population::GamePopulation;
 use crate::model::score::{PlayerHistory, PlayerScores, TopGainer, TopGainerMonth};
 use crate::service::{Bounds, GameService, PlayerService, ScoreService};
@@ -13,6 +14,7 @@ use axum::{Json, Router};
 pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/api/games", get(games))
+        .route("/api/maps", get(maps))
         .route("/api/games/{game_id}/leaderboard", get(leaderboard))
         .route(
             "/api/games/{game_id}/leaderboard/players",
@@ -34,6 +36,10 @@ pub fn routes() -> Router<AppState> {
 
 async fn games(State(game): State<GameService>) -> Result<Json<Vec<Game>>> {
     Ok(Json(game.games().await?))
+}
+
+async fn maps(State(game): State<GameService>) -> Result<Json<Vec<GameMap>>> {
+    Ok(Json(game.maps().await?))
 }
 
 // Unvalidated, unlike the other routes: anything that is not an id fails in the query.

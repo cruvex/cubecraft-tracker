@@ -1,9 +1,11 @@
 pub mod error;
 mod games;
 pub mod interval;
+mod maps;
 mod migrations;
 
 pub use games::sync_games;
+pub use maps::sync_maps;
 pub use migrations::run_migrations;
 
 use crate::app::config::DatabaseConfig;

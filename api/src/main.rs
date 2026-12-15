@@ -23,6 +23,9 @@ async fn main() {
     db::sync_games(&db_pool)
         .await
         .expect("Failed to sync games");
+    db::sync_maps(&db_pool)
+        .await
+        .expect("Failed to sync maps");
 
     let state = AppState::initialize(db_pool);
 

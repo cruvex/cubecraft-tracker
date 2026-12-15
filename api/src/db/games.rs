@@ -70,6 +70,11 @@ fn parse_games(json: &str) -> Result<Vec<GameDefinition>, Box<dyn Error>> {
     Ok(games)
 }
 
+/// The ids in games.json.
+pub(super) fn game_ids() -> Result<HashSet<i32>, Box<dyn Error>> {
+    Ok(parse_games(GAMES_JSON)?.iter().map(|game| game.id).collect())
+}
+
 /// Make the games table say what games.json says. A row the file does not have
 /// stays, as scores refer to its id, but counts as off the network. Only the
 /// definitions are written: games.last_read_at belongs to the scraper.

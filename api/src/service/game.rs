@@ -2,6 +2,7 @@ use crate::app::error::Result;
 use crate::db::interval::Days;
 use crate::model::game::Game;
 use crate::model::leaderboard::{BoardPlace, DepartedPlayer, Leaderboard, LeaderboardRow};
+use crate::model::map::GameMap;
 use crate::model::population::{GamePopulation, GameReading};
 use crate::web::params::iso;
 use chrono::{DateTime, Utc};
@@ -35,6 +36,25 @@ impl GameService {
             .await?
             .iter()
             .map(Game::from)
+            .collect())
+    }
+
+    pub async fn maps(&self) -> Result<Vec<GameMap>> {
+        let con = self.db_pool.get().await?;
+
+        let stmt = con
+            .prepare_cached(
+                "SELECT game_id, slug, name, active, team_size, max_teammate_distance
+                 FROM maps
+                 ORDER BY game_id, slug",
+            )
+            .await?;
+
+        Ok(con
+            .query(&stmt, &[])
+            .await?
+            .iter()
+            .map(GameMap::from)
             .collect())
     }
 
