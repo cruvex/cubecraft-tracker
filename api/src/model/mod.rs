@@ -1,3 +1,4 @@
+pub mod chest;
 pub mod game;
 pub mod leaderboard;
 pub mod map;

@@ -10,6 +10,7 @@ pub mod routes;
 pub fn app_router(state: AppState) -> Router {
     Router::new()
         .merge(routes::game::routes())
+        .merge(routes::lobby::routes())
         .merge(routes::player::routes())
         .merge(routes::server::routes())
         .route("/api/healthz", get(|| async { "OK" }))
