@@ -2,7 +2,7 @@
 // Dev ends up an exact copy of prod; nothing is applied on top. 
 // The Postgres tools run in a throwaway container.
 
-const IMAGE = process.env.PG_IMAGE ?? "postgres:18.3";
+const IMAGE = process.env.PG_IMAGE ?? "postgres:18.7";
 const DUMP = "/tmp/prod.dump";
 
 const prod = process.env.PROD_DATABASE_URL;
