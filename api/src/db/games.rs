@@ -4,7 +4,7 @@ use std::collections::HashSet;
 use std::error::Error;
 use tracing::{info, warn};
 
-const GAMES_JSON: &str = include_str!("../../games.json");
+const GAMES_JSON: &str = include_str!("../../data/games.json");
 
 const MODES: [&str; 2] = ["solo", "team"];
 

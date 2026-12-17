@@ -7,9 +7,7 @@ RUN rustup target add x86_64-unknown-linux-musl && \
 WORKDIR /app/api
 
 COPY api/migrations ./migrations
-COPY api/games.json .
-COPY api/maps.json .
-COPY api/decorative_chests.json .
+COPY api/data ./data
 COPY api/src ./src
 COPY api/Cargo.lock .
 COPY api/Cargo.toml .

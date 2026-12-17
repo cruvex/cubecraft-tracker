@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use std::error::Error;
 use tracing::info;
 
-const MAPS_JSON: &str = include_str!("../../maps.json");
+const MAPS_JSON: &str = include_str!("../../data/maps.json");
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]

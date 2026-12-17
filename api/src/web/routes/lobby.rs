@@ -6,7 +6,7 @@ use std::sync::LazyLock;
 
 // Served straight from the file: nothing in the database refers to a chest.
 static DECORATIVE_CHESTS: LazyLock<Vec<DecorativeChest>> = LazyLock::new(|| {
-    serde_json::from_str(include_str!("../../../decorative_chests.json"))
+    serde_json::from_str(include_str!("../../../data/decorative_chests.json"))
         .expect("Failed to parse decorative_chests.json")
 });
 

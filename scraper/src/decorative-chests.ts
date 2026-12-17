@@ -1,4 +1,4 @@
-// Checks the lobby's chests against api/decorative_chests.json, which is kept by hand.
+// Checks the lobby's chests against api/data/decorative_chests.json, which is kept by hand.
 import { z } from "zod";
 import type { LobbyChests, Position } from "./cubecraft/chests";
 import { sendChestReport } from "./report";

@@ -125,7 +125,7 @@ function chestsEmbed({ missing, unlisted }: ChestDiff) {
 
   return {
     title: "Decorative chests changed",
-    description: "Update `api/decorative_chests.json`.",
+    description: "Update `api/data/decorative_chests.json`.",
     color: yellow,
     fields,
   };
