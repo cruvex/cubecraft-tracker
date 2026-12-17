@@ -1,4 +1,6 @@
 // Posts to the Discord webhook when the set of problems changes.
+import type { ChestDiff } from "./decorative-chests";
+
 const webhookUrl = process.env.DISCORD_WEBHOOK_URL;
 
 const ownerId = "255361968037167105";
@@ -38,6 +40,13 @@ export async function sendReport(report: RunReport) {
   if (problems === "") return await post(recoveredEmbed);
 
   await post(report.kind === "failed" ? failedEmbed(report.error) : problemsEmbed(report), ping);
+}
+
+/** Null means the chests match the list again. */
+export async function sendChestReport(diff: ChestDiff | null) {
+  if (!diff) return await post({ title: "Decorative chests match again", color: green });
+
+  await post(chestsEmbed(diff), ping);
 }
 
 async function post(embed: object, mention: object = {}) {
@@ -101,6 +110,24 @@ function problemsEmbed(report: Extract<RunReport, { kind: "run" }>) {
     color,
     fields,
     ...(problems.length > 0 && fine > 0 && { footer: { text: `${fine} other${fine === 1 ? "" : "s"} fine` } }),
+  };
+}
+
+function chestsEmbed({ missing, unlisted }: ChestDiff) {
+  const list = (chests: ChestDiff["missing"]) =>
+    codeBlock(truncate(chests.map((c) => `{ "x": ${c.x}, "y": ${c.y}, "z": ${c.z} }`).join("\n"), 1000));
+
+  const fields = [];
+  if (missing.length > 0) fields.push({ name: "Listed but gone", value: list(missing), inline: false });
+  if (unlisted.length > 0) {
+    fields.push({ name: "In the lobby but not listed (one may be the hidden chest)", value: list(unlisted), inline: false });
+  }
+
+  return {
+    title: "Decorative chests changed",
+    description: "Update `api/decorative_chests.json`.",
+    color: yellow,
+    fields,
   };
 }
 

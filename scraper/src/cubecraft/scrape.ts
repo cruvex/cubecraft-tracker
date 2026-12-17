@@ -1,7 +1,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import type { Bot } from "mineflayer";
 import { gameMatcher, type Game } from "../games";
-import { connect, kickText } from "./connection";
+import type { LobbyChests } from "./chests";
+import { connect, kickText, type Connection } from "./connection";
 import {
   openGamesMenu,
   readGameCounts,
@@ -25,6 +25,7 @@ export type ScrapeResult = {
   missingCounts: number[];
   unmappedGames: string[];
   boards: Board[];
+  lobbyChests: LobbyChests;
 };
 
 // The whole Games menu is logged once per process, as what a healthy one looks like.
@@ -35,10 +36,10 @@ let menuLogged = false;
 // tends to work, and a failed login only takes a second or two.
 const loginRetryDelaysMs = [5_000, 15_000];
 
-async function logIn(signal: AbortSignal): Promise<{ bot: Bot; attempts: number }> {
+async function logIn(signal: AbortSignal): Promise<Connection & { attempts: number }> {
   for (let attempts = 1; ; attempts++) {
     try {
-      return { bot: await connect(signal), attempts };
+      return { ...(await connect(signal)), attempts };
     } catch (err) {
       signal.throwIfAborted();
 
@@ -63,7 +64,7 @@ export async function scrapeCubeCraft(signal: AbortSignal, games: Game[]): Promi
   const gameOf = gameMatcher(games);
   const isGame = (game: Game) => (name: string) => gameOf(name)?.id === game.id;
 
-  const { bot, attempts: loginAttempts } = await logIn(signal);
+  const { bot, lobbyChests, attempts: loginAttempts } = await logIn(signal);
 
   // Menu waits do not watch the signal, but they cannot outlive the connection.
   const onAbort = () => bot.quit();
@@ -164,7 +165,16 @@ export async function scrapeCubeCraft(signal: AbortSignal, games: Game[]): Promi
     // The abort quits the bot, which reads as a lost connection; the boards it cut short are not this run's result.
     signal.throwIfAborted();
 
-    return { loginAttempts, countsReadAt, counts, missingCounts: missing.map((g) => g.id), unmappedGames, boards };
+    return {
+      loginAttempts,
+      countsReadAt,
+      counts,
+      missingCounts: missing.map((g) => g.id),
+      unmappedGames,
+      boards,
+      // Read last, as chunks still come in while the first menus are open.
+      lobbyChests: lobbyChests(),
+    };
   } finally {
     signal.removeEventListener("abort", onAbort);
     bot.removeListener("kicked", onKicked);

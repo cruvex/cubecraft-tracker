@@ -34,5 +34,8 @@ for (const board of result.boards) {
   );
 }
 
+console.log("\nLobby chests:");
+for (const { x, y, z } of result.lobbyChests.chests) console.log(`  ${x} ${y} ${z}`);
+
 console.log(`\nDone in ${seconds}s`);
 process.exit(0);

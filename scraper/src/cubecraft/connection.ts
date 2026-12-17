@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import mineflayer, { type Bot } from "mineflayer";
+import { watchChests, type LobbyChests } from "./chests";
 import { flatten } from "./menus";
 
 const host = process.env.CUBECRAFT_HOST || "play.cubecraft.net";
@@ -17,11 +18,7 @@ const authDir = process.env.MC_AUTH_DIR || join(process.cwd(), ".auth");
 
 const loginTimeoutMs = 30_000;
 
-// The scrape only ever uses menus. Storing the lobby's chunks and running
-// physics over them is most of mineflayer's memory, so everything about the
-// world is left out. What stays: login and settings (game, settings, kick,
-// resource_pack), the player (entities, health, which emits spawn), chat, and
-// the inventory and windows.
+// Off to save memory: the scrape only uses menus, and reads chests straight off the chunk packets.
 const unusedPlugins = [
   "anvil", "bed", "block_actions", "blocks", "book", "boss_bar", "breath",
   "chest", "command_block", "craft", "creative", "digging", "enchantment_table",
@@ -29,6 +26,14 @@ const unusedPlugins = [
   "physics", "place_block", "place_entity", "rain", "ray_trace", "scoreboard",
   "sound", "spawn_point", "tablist", "team", "time", "title", "villager",
 ];
+
+// In chunks; enough to see the lobby around spawn.
+const viewDistance = 8;
+
+export type Connection = {
+  bot: Bot;
+  lobbyChests: () => LobbyChests;
+};
 
 // How long the lobby may take to finish setting the player up after spawn.
 const lobbyTimeoutMs = 5_000;
@@ -38,7 +43,7 @@ const lobbyTimeoutMs = 5_000;
  * disconnect or abort before then. The caller owns the bot afterwards and must
  * quit it.
  */
-export function connect(signal: AbortSignal): Promise<Bot> {
+export function connect(signal: AbortSignal): Promise<Connection> {
   const username = process.env.MC_USERNAME;
   if (!username) return Promise.reject(new Error("MC_USERNAME is not set"));
 
@@ -57,6 +62,7 @@ export function connect(signal: AbortSignal): Promise<Bot> {
     version: minecraftVersion,
     auth: "microsoft",
     brand: "vanilla",
+    viewDistance,
     profilesFolder: authDir,
     plugins: Object.fromEntries(unusedPlugins.map((name) => [name, false])),
     // Only reached when the token cache is empty or expired. Signing in takes
@@ -71,6 +77,7 @@ export function connect(signal: AbortSignal): Promise<Bot> {
 
   sendBrandDuringConfiguration(bot);
   fixResourcePackUuid(bot);
+  const lobbyChests = watchChests(bot);
   bot.on("resourcePack", () => {
     // mineflayer answers packs offered during configuration itself.
     if (bot._client.state !== "configuration") bot.acceptResourcePack();
@@ -117,7 +124,7 @@ export function connect(signal: AbortSignal): Promise<Bot> {
       // The lobby ignores clicks until it is done, so waiting is part of connecting.
       await waitForLobby(bot);
       cleanup();
-      resolve(bot);
+      resolve({ bot, lobbyChests });
     });
   });
 }

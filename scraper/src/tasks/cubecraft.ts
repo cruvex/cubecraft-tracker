@@ -1,6 +1,7 @@
 import { sql } from "../sql";
 import { scrapeCubeCraft, type Board, type ScrapeResult } from "../cubecraft/scrape";
 import { submitToCubepanion, type CubepanionRun } from "../cubepanion";
+import { checkDecorativeChests } from "../decorative-chests";
 import { loadGames } from "../games";
 import { resolvePlayerUUIDs, savePlayerScores } from "../leaderboard-store";
 import { sendReport, type BoardReport } from "../report";
@@ -83,6 +84,8 @@ async function scrapeAndSave(signal: AbortSignal, details: RunDetails) {
     unmappedGames: result.unmappedGames,
     cubepanionErrors: cubepanion?.errors ?? {},
   });
+
+  await checkDecorativeChests(result.lobbyChests, signal);
 }
 
 async function saveCounts({ countsReadAt, counts }: ScrapeResult) {
