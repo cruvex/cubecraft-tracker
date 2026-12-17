@@ -2,6 +2,7 @@
 node_modules
 .idea
 .claude
+.cargo
 dist
 
 # Microsoft token cache from local scraper runs
