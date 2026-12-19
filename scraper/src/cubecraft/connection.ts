@@ -77,6 +77,7 @@ export function connect(signal: AbortSignal): Promise<Connection> {
 
   sendBrandDuringConfiguration(bot);
   fixResourcePackUuid(bot);
+  dropPlayBrand(bot);
   const lobbyChests = watchChests(bot);
   bot.on("resourcePack", () => {
     // mineflayer answers packs offered during configuration itself.
@@ -216,6 +217,24 @@ function sendBrandDuringConfiguration(bot: Bot) {
       data: prefixedString("vanilla"),
     });
   });
+}
+
+/**
+ * Keep mineflayer from sending minecraft:brand again in the play phase.
+ *
+ * It writes the brand on every play-phase login packet, after
+ * sendBrandDuringConfiguration has already sent it. Since mid-December 2026
+ * CubeCraft answers that with "Invalid custom payload payload!" and sends the
+ * player back to the lobby, which swallows the first click on the Games item
+ * and sometimes all of them.
+ */
+function dropPlayBrand(bot: Bot) {
+  const client = bot._client;
+  const write = client.write.bind(client);
+  client.write = (name: string, params: any) => {
+    if (name === "custom_payload" && params?.channel === "minecraft:brand" && client.state === "play") return;
+    return write(name, params);
+  };
 }
 
 /**
