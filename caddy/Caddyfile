@@ -1,6 +1,8 @@
 :80 {
     root * /srv
 
+    redir /discord https://discord.gg/h3zht7WUhG
+
     # proxy API calls to the Bun service via Railway's private network
     handle /api/* {
         reverse_proxy {$BACKEND_URL}
