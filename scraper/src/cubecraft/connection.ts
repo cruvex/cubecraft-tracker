@@ -76,7 +76,6 @@ export function connect(signal: AbortSignal): Promise<Connection> {
   });
 
   sendBrandDuringConfiguration(bot);
-  fixResourcePackUuid(bot);
   dropPlayBrand(bot);
   const lobbyChests = watchChests(bot);
   bot.on("resourcePack", () => {
@@ -233,26 +232,6 @@ function dropPlayBrand(bot: Bot) {
   const write = client.write.bind(client);
   client.write = (name: string, params: any) => {
     if (name === "custom_payload" && params?.channel === "minecraft:brand" && client.state === "play") return;
-    return write(name, params);
-  };
-}
-
-/**
- * Fix the resource-pack acknowledgement uuid.
- *
- * mineflayer passes a uuid object to resource_pack_receive, which the
- * serialiser turns into sixteen zero bytes. CubeCraft then waits for an
- * acknowledgement of the pack it actually sent, and because the pack is forced
- * it never finishes configuration. Coerced at the write layer, since plugins are
- * injected after createBot returns and replacing their listener does nothing.
- */
-function fixResourcePackUuid(bot: Bot) {
-  const client = bot._client;
-  const write = client.write.bind(client);
-  client.write = (name: string, params: any) => {
-    if (name === "resource_pack_receive" && params?.uuid && typeof params.uuid !== "string") {
-      params = { ...params, uuid: String(params.uuid) };
-    }
     return write(name, params);
   };
 }
