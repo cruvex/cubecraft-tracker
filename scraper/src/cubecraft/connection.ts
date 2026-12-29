@@ -20,7 +20,7 @@ const loginTimeoutMs = 30_000;
 
 // Off to save memory: the scrape only uses menus, and reads chests straight off the chunk packets.
 const unusedPlugins = [
-  "anvil", "bed", "block_actions", "blocks", "book", "boss_bar", "breath",
+  "abilities", "anvil", "bed", "block_actions", "blocks", "book", "boss_bar", "breath",
   "chest", "command_block", "craft", "creative", "digging", "enchantment_table",
   "experience", "explosion", "fishing", "furnace", "generic_place", "particle",
   "physics", "place_block", "place_entity", "rain", "ray_trace", "scoreboard",
