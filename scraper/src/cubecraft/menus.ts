@@ -14,7 +14,8 @@ import type { Bot } from "mineflayer";
  *   player heads.
  */
 
-export type Window = NonNullable<Bot["currentWindow"]>;
+// The inventory's type, as currentWindow's leaves out the updateSlot event.
+export type Window = Bot["inventory"];
 type Item = NonNullable<Window["slots"][number]>;
 
 export type Matcher = (name: string, lore: string[]) => boolean;
@@ -169,28 +170,6 @@ export function readGameCounts(window: Window): { name: string; players: number 
   }
 
   return counts;
-}
-
-export type GameEntry = {
-  slot: number;
-  name: string;
-  // Null when the lore has no "Players: N" line, which is what readGameCounts skips.
-  players: number | null;
-  lore: string[];
-  // The item as the server sent it, for what flattening the lore to text leaves out.
-  raw: unknown;
-};
-
-/** Every named entry in the Games menu, counted or not, to say what a game that gave no count looked like. */
-export function readGameEntries(window: Window): GameEntry[] {
-  return containerSlots(window).flatMap((item, slot) => {
-    if (!item || nameOf(item) === "") return [];
-
-    const lore = loreOf(item);
-    const raw = { item: item.name, count: item.count, customName: item.customName, customLore: item.customLore };
-
-    return [{ slot, name: nameOf(item), players: parseNumber(lore, playersPattern), lore, raw }];
-  });
 }
 
 /**

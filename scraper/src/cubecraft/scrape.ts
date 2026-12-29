@@ -5,9 +5,7 @@ import { connect, kickText, type Connection } from "./connection";
 import {
   openGamesMenu,
   readGameCounts,
-  readGameEntries,
   scrapeLeaderboard,
-  type GameEntry,
   type ScrapedRow,
   type Window,
 } from "./menus";
@@ -27,9 +25,6 @@ export type ScrapeResult = {
   boards: Board[];
   lobbyChests: LobbyChests;
 };
-
-// The whole Games menu is logged once per process, as what a healthy one looks like.
-let menuLogged = false;
 
 // The wait before each new login. When Mojang's session server is unwell it
 // fails a share of logins, sometimes most, but not all of them, so the next one
@@ -108,15 +103,8 @@ export async function scrapeCubeCraft(signal: AbortSignal, games: Game[]): Promi
       }
     }
 
-    const entries = readGameEntries(menu);
-
-    if (!menuLogged) {
-      menuLogged = true;
-      console.log(`[cubecraft] Games menu as first read: ${show(entries.map(({ raw, ...entry }) => entry), 8000)}`);
-    }
-
     const missing = games.filter((g) => g.active && !counts.some((c) => c.gameId === g.id));
-    for (const game of missing) console.warn(`[cubecraft] ${missingCountNote(game, entries, gameOf)}`);
+    for (const game of missing) console.warn(`[cubecraft] No player count for ${game.displayName}`);
 
     // Every board starts from the Games menu; the one read for the counts is
     // used for the first, the rest open it again.
@@ -181,24 +169,6 @@ export async function scrapeCubeCraft(signal: AbortSignal, games: Game[]): Promi
     bot.removeListener("end", onEnd);
     bot.quit();
   }
-}
-
-// Says what the menu held for an active game that gave no count.
-function missingCountNote(game: Game, entries: GameEntry[], gameOf: (name: string) => Game | undefined): string {
-  const own = entries.filter((e) => gameOf(e.name)?.id === game.id);
-
-  if (own.length === 0) {
-    return `${game.displayName} is not in the Games menu, which lists ${entries.map((e) => e.name).join(", ")}`;
-  }
-
-  const counted = entries.find((e) => e.players !== null);
-  return `no player count for ${game.displayName}; its entry reads ${show(own)}; a game with a count reads ${show(counted)}`;
-}
-
-// Capped so one odd item cannot flood the log.
-function show(value: unknown, max = 2000): string {
-  const text = JSON.stringify(value) ?? "nothing";
-  return text.length > max ? `${text.slice(0, max)}…` : text;
 }
 
 function describe(error: unknown): string {

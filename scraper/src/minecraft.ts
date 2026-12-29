@@ -65,7 +65,7 @@ export function ping(
     });
 
     socket.on("data", (chunk) => {
-      buffer = Buffer.concat([buffer, chunk]);
+      buffer = Buffer.concat([buffer, chunk as Buffer]);
 
       try {
         const json = readStatusResponse(buffer);

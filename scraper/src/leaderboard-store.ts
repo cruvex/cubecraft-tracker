@@ -86,7 +86,7 @@ export async function savePlayerScores(
     `;
 
     // This read, or a newer one, is already recorded: a re-run or an out-of-order import.
-    if (previousReadAt && previousReadAt >= readAt) return [];
+    if (previousReadAt && previousReadAt >= readAt) return [] as ScoreChange[];
 
     const previous: PreviousReading[] = await tx`
       SELECT player::text AS player, score, position
