@@ -6,3 +6,4 @@ pub mod player;
 pub mod population;
 pub mod score;
 pub mod server;
+pub mod server_message;
