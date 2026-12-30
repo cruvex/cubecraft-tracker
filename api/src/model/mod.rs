@@ -1,7 +1,9 @@
+pub mod auth;
 pub mod chest;
 pub mod game;
 pub mod leaderboard;
 pub mod map;
+pub mod observation;
 pub mod player;
 pub mod population;
 pub mod score;

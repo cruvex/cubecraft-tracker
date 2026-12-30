@@ -1,1 +1,4 @@
 target
+
+# Local cargo env (dev database credentials)
+.cargo/

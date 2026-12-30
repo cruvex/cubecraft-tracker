@@ -3,6 +3,7 @@ use axum::Router;
 use axum::http::StatusCode;
 use axum::routing::get;
 
+pub mod auth;
 pub mod middleware;
 pub mod params;
 pub mod routes;
@@ -10,8 +11,10 @@ pub mod routes;
 pub fn app_router(state: AppState) -> Router {
     Router::new()
         .merge(routes::chat::routes())
+        .merge(routes::auth::routes())
         .merge(routes::game::routes())
         .merge(routes::lobby::routes())
+        .merge(routes::observation::routes())
         .merge(routes::player::routes())
         .merge(routes::server::routes())
         .route("/api/healthz", get(|| async { "OK" }))
