@@ -147,9 +147,23 @@ async function savePlayerTextures(
   const textures = new Map<string, PlayerTextureRow>();
 
   for (const row of rows) {
-    const player = uuidMap.get(row.player)!;
+    const player = normalizeUuid(uuidMap.get(row.player)!);
     textures.set(player, { player_uuid: player, texture: row.texture, updated_at: timestamp });
   }
+
+  // ON CONFLICT locks every row it hits, even those its WHERE skips, and each lock is written to the WAL.
+  const stored: StoredTexture[] = await sql`
+    SELECT player_uuid::text AS player_uuid, texture
+    FROM player_textures
+    WHERE player_uuid IN ${sql([...textures.keys()])}
+  `;
+
+  for (const { player_uuid, texture } of stored) {
+    const player = normalizeUuid(player_uuid);
+    if (textures.get(player)?.texture === texture) textures.delete(player);
+  }
+
+  if (textures.size === 0) return;
 
   await sql`
     INSERT INTO player_textures ${sql([...textures.values()])}
@@ -283,4 +297,9 @@ type PlayerTextureRow = {
   player_uuid: string;
   texture: string;
   updated_at: Date;
+};
+
+type StoredTexture = {
+  player_uuid: string;
+  texture: string;
 };
