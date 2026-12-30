@@ -4,6 +4,7 @@ use crate::model::auth::{Challenge, ChallengeRequest, Me, MintedToken, VerifyReq
 use crate::service::AuthService;
 use crate::web::auth::ModAuth;
 use crate::web::params::iso;
+use crate::web::rate_limit::RateLimiter;
 use axum::extract::State;
 use axum::http::{HeaderMap, header};
 use axum::routing::{get, post};
@@ -16,10 +17,14 @@ pub fn routes() -> Router<AppState> {
         .route("/api/auth/me", get(me))
 }
 
+/// Limited, because every challenge stores a row and allows one call to Mojang from our IP.
 async fn challenge(
+    State(limiter): State<RateLimiter>,
     State(auth): State<AuthService>,
+    headers: HeaderMap,
     Json(body): Json<ChallengeRequest>,
 ) -> Result<Json<Challenge>> {
+    limiter.check(&headers)?;
     Ok(Json(auth.challenge(&body.username).await?))
 }
 

@@ -6,6 +6,7 @@ use axum::routing::get;
 pub mod auth;
 pub mod middleware;
 pub mod params;
+pub mod rate_limit;
 pub mod routes;
 
 pub fn app_router(state: AppState) -> Router {
