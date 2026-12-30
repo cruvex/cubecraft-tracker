@@ -1,5 +1,5 @@
 use crate::app::error::Result;
-use crate::model::player::{PlayerGame, PlayerMatch};
+use crate::model::player::{ObservedProfile, PlayerGame, PlayerMatch};
 use deadpool_postgres::Pool;
 use std::collections::HashMap;
 
@@ -35,6 +35,50 @@ impl PlayerService {
             uuid: owner.uuid,
             ign: Some(owner.ign),
         }))
+    }
+
+    /// A name the mod saw in game but no leaderboard has had: the player last seen with it.
+    pub async fn observed_owner(&self, name: &str) -> Result<Option<ResolvedPlayer>> {
+        let con = self.db_pool.get().await?;
+
+        let stmt = con
+            .prepare_cached(
+                "SELECT player::text AS player_uuid, name
+                 FROM player_observations
+                 WHERE LOWER(name) = LOWER($1::text)
+                 ORDER BY last_seen DESC
+                 LIMIT 1",
+            )
+            .await?;
+
+        Ok(con
+            .query_opt(&stmt, &[&name])
+            .await?
+            .map(|row| ResolvedPlayer {
+                uuid: row.get("player_uuid"),
+                ign: Some(row.get("name")),
+            }))
+    }
+
+    /// The profile the mod last saw the player with.
+    pub async fn observed_profile(&self, uuid: &str) -> Result<Option<ObservedProfile>> {
+        let con = self.db_pool.get().await?;
+
+        let stmt = con
+            .prepare_cached(
+                "SELECT name, ranks, legacy, global_level, first_seen, last_seen
+                 FROM player_observations
+                 WHERE player = $1::text::uuid
+                 ORDER BY first_seen DESC
+                 LIMIT 1",
+            )
+            .await?;
+
+        Ok(con
+            .query_opt(&stmt, &[&uuid])
+            .await?
+            .as_ref()
+            .map(ObservedProfile::from))
     }
 
     /// Batch ign to uuid (case-insensitive, latest wins), keyed by lowercased ign; misses are absent.
