@@ -30,15 +30,23 @@ impl ObservationService {
         let mut con = self.db_pool.get().await?;
         let tx = con.transaction().await?;
 
-        // Mod users in the same lobby send the same players at once. Without this, two batches
-        // could both see the old profile as latest and both insert the new one.
-        // Plain reads are not blocked.
-        tx.batch_execute("LOCK TABLE player_observations IN SHARE ROW EXCLUSIVE MODE")
+        // A stuck upload must not hold its pooled connection; the mod sends it again.
+        tx.batch_execute("SET LOCAL statement_timeout = '3s'")
             .await?;
 
-        let mut players: Vec<&str> = observations.iter().map(|o| o.player.as_str()).collect();
-        players.sort_unstable();
-        players.dedup();
+        let players: Vec<&str> = observations.iter().map(|o| o.player.as_str()).collect();
+
+        // Keeps two batches from both inserting the same change; ordered, so they cannot deadlock.
+        let lock = tx
+            .prepare_cached(
+                "SELECT pg_advisory_xact_lock(key) FROM (
+                   SELECT hashtextextended(player, 0) AS key
+                   FROM unnest($1::text[]) AS player
+                   ORDER BY key
+                 ) keys",
+            )
+            .await?;
+        tx.query(&lock, &[&players]).await?;
 
         let latest = tx
             .prepare_cached(
@@ -374,6 +382,13 @@ mod tests {
         assert!(bad(|e| e.global_level = -1));
         assert!(bad(|e| e.observed_at = "yesterday".into()));
         assert!(bad(|e| e.observed_at = "2026-11-10T12:00:00".into()));
-        assert!(bad(|e| e.observed_at = "2026-11-10T13:00:00Z".into()));
+    }
+
+    #[test]
+    fn a_sighting_in_the_future_counts_as_now() {
+        let mut entry = raw(ALICE);
+        entry.observed_at = "2026-11-10T13:00:00Z".into();
+
+        assert_eq!(entry.validate(at(0)).unwrap().observed_at, at(0));
     }
 }

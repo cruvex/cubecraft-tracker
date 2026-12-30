@@ -1,4 +1,4 @@
-use chrono::{DateTime, Duration, SubsecRound, Utc};
+use chrono::{DateTime, SubsecRound, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -8,8 +8,6 @@ pub const MAX_BATCH: usize = 500;
 const MAX_RANKS: usize = 16;
 const MAX_RANK_LENGTH: usize = 32;
 const MAX_GLOBAL_LEVEL: i64 = 100_000;
-// Client clocks drift; anything further ahead than this is a broken clock, not an observation.
-const MAX_CLOCK_SKEW: Duration = Duration::minutes(5);
 
 /// One entry as the mod sends it. Unknown fields are ignored so the mod can add some first.
 #[derive(Deserialize)]
@@ -70,14 +68,13 @@ impl RawObservation {
             return None;
         }
 
-        // Milliseconds, so the values survive a round trip through a JS Date.
         let observed_at = DateTime::parse_from_rfc3339(self.observed_at.trim())
             .ok()?
             .with_timezone(&Utc)
+            // A clock that runs ahead would make later sightings look stale.
+            .min(now)
+            // Milliseconds, so the values survive a round trip through a JS Date.
             .trunc_subsecs(3);
-        if observed_at > now + MAX_CLOCK_SKEW {
-            return None;
-        }
 
         Some(Observation {
             player: player.hyphenated().to_string(),
