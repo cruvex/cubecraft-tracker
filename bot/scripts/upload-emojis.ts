@@ -1,7 +1,7 @@
 // Uploads every PNG in a folder as an application emoji named after the file, e.g.
 // rank_obsidian_1.png → rank_obsidian_1. Emojis that already exist by name are skipped, so a
 // rerun only adds what's missing. Uses DISCORD_TOKEN, so it uploads to that token's app:
-//   bun --env-file=../.env scripts/upload-emojis.ts ../docs/rank-glyphs/tiles --replace --prune
+//   bun --env-file=../.env scripts/upload-emojis.ts rank-glyphs/tiles --replace --prune
 //
 //   --replace  re-upload emojis that already exist, for when the images changed
 //   --prune    delete numbered tiles the folder no longer has: with rank_obsidian_1..5 in the
