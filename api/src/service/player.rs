@@ -1,7 +1,9 @@
 use crate::app::error::Result;
 use crate::model::player::{ObservedProfile, PlayerGame, PlayerMatch};
+use chrono::{DateTime, Utc};
 use deadpool_postgres::Pool;
 use std::collections::HashMap;
+use uuid::Uuid;
 
 /// A looked-up player: their uuid, and the name as stored if the lookup was by name.
 pub struct ResolvedPlayer {
@@ -138,11 +140,35 @@ impl PlayerService {
     }
 
     pub async fn ign_by_uuid(&self, uuid: &str) -> Result<Option<String>> {
+        Ok(self.leaderboard_name(uuid).await?.map(|(name, _)| name))
+    }
+
+    /// The most recent name, from a leaderboard or seen in game.
+    pub async fn current_name(
+        &self,
+        uuid: &str,
+        profile: Option<&ObservedProfile>,
+    ) -> Result<Option<String>> {
+        let leaderboard = self.leaderboard_name(uuid).await?;
+        let observed = profile.map(|p| (p.name.clone(), Some(p.last_seen_at)));
+
+        Ok(leaderboard
+            .into_iter()
+            .chain(observed)
+            .max_by_key(|(_, seen)| *seen)
+            .map(|(name, _)| name))
+    }
+
+    /// The player's newest leaderboard name, and when a leaderboard first had it.
+    async fn leaderboard_name(
+        &self,
+        uuid: &str,
+    ) -> Result<Option<(String, Option<DateTime<Utc>>)>> {
         let con = self.db_pool.get().await?;
 
         let stmt = con
             .prepare_cached(
-                "SELECT player_ign
+                "SELECT id, player_ign
                  FROM ign_history
                  WHERE player_uuid = $1::text::uuid
                  ORDER BY id DESC
@@ -153,7 +179,7 @@ impl PlayerService {
         Ok(con
             .query_opt(&stmt, &[&uuid])
             .await?
-            .map(|row| row.get("player_ign")))
+            .map(|row| (row.get("player_ign"), created_at(row.get("id")))))
     }
 
     /// The player's spot on each game's most recent leaderboard; games they're not on are left out.
@@ -206,4 +232,10 @@ impl PlayerService {
             .map(PlayerMatch::from)
             .collect())
     }
+}
+
+/// The scraper uses uuidv7 ids, which carry their creation time.
+fn created_at(id: Uuid) -> Option<DateTime<Utc>> {
+    let (seconds, nanos) = id.get_timestamp()?.to_unix();
+    DateTime::from_timestamp(seconds as i64, nanos)
 }
