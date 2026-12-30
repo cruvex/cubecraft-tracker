@@ -1,6 +1,7 @@
 // URL <-> app-state syncing. Path shapes:
 //   /games/:gameName/player/:ign   the game dashboard
 //   /server                        server-wide stats
+import { trackView } from "./analytics.js";
 import { state } from "./state.js";
 
 // Most specific first; a `:name` segment matches one path segment.
@@ -113,6 +114,9 @@ const SITE_NAME = "CubeCraft Tracker";
 
 /** Name the tab after what the address bar now points at; a bookmark should read back the same. */
 export function setTitle(view) {
+  // Every view ends up here once its path is final.
+  trackView();
+
   if (view === "server") {
     document.title = `Server - ${SITE_NAME}`;
     return;

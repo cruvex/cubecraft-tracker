@@ -1,4 +1,4 @@
-import { defineRailway, github, postgres, preserve, project, service, volume } from "railway/iac";
+import { defineRailway, github, image, postgres, preserve, project, service, volume } from "railway/iac";
 
 const REPO = "cruvex/cubecraft-tracker";
 const REGION = "europe-west4-drams3a";
@@ -92,7 +92,25 @@ export default defineRailway((ctx) => {
     },
   });
 
+  // Page views for the dashboard. Its tables are in their own database on the same server, with their own login.
+  const umami = service("umami", {
+    source: image("ghcr.io/umami-software/umami:3.5.1"),
+    healthcheck: "/api/heartbeat",
+    domains: isProd ? [{ domain: "pulse.cubecraftplus.net", port: 3000 }] : undefined,
+    env: {
+      APP_SECRET: preserve(),
+      DB_PASSWORD: preserve(),
+      DATABASE_URL: "postgresql://umami:${{DB_PASSWORD}}@${{" + db.name + ".RAILWAY_PRIVATE_DOMAIN}}:5432/umami",
+      // Railway sets its own otherwise, and the domain points here.
+      PORT: "3000",
+      // Ad blockers know the default names; dashboard/src/analytics.js loads this one.
+      TRACKER_SCRIPT_NAME: "pulse.js",
+      COLLECT_API_ENDPOINT: "/api/pulse",
+      DISABLE_TELEMETRY: "1",
+    },
+  });
+
   return project("CubeCraft+", {
-    resources: [db, dbVolume, scraperVolume, api, scraper, dashboard, bot],
+    resources: [db, dbVolume, scraperVolume, api, scraper, dashboard, bot, umami],
   });
 });
