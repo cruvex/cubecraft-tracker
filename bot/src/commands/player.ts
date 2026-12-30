@@ -97,7 +97,19 @@ function leaderboardLines(games: Player["games"]) {
 const legacyRanks = new Set(["IRON", "DIAMOND", "OBSIDIAN"]);
 
 const staffRanks = new Set(["ADMIN", "SR_MOD", "MOD", "HELPER", "DEVELOPER", "DESIGNER", "QA"]);
-const purchasedRanks = new Set(["STONE", "IRON", "GOLD", "LAPIS", "DIAMOND", "EMERALD", "OBSIDIAN"]);
+const purchasedRanks = new Set([
+  "STONE",
+  "IRON",
+  "GOLD",
+  "LAPIS",
+  "DIAMOND",
+  "EMERALD",
+  "OBSIDIAN",
+  "BREEZE",
+  "TERRA",
+  "INFERNO",
+  "VOID",
+]);
 
 /** The ranks to show: a staff member is shown by their staff rank only, not one they bought. */
 function shownRanks(ranks: string[]) {
