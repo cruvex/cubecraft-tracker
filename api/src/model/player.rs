@@ -45,4 +45,37 @@ pub struct PlayerLeaderboards {
     pub ign: String,
     pub games: Vec<PlayerGame>,
     pub matched_ign: String,
+    /// The profile the cubecraft-plus mod last saw; null if it never saw the player.
+    pub profile: Option<ObservedProfile>,
+}
+
+/// A player's latest `player_observations` row.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ObservedProfile {
+    /// The name in game, which can be newer than the one the leaderboards last had.
+    pub name: String,
+    pub ranks: Vec<String>,
+    pub legacy: bool,
+    pub global_level: i32,
+    /// When the profile last changed.
+    pub since: String,
+    pub last_seen: String,
+    #[serde(skip)]
+    pub last_seen_at: DateTime<Utc>,
+}
+
+impl From<&Row> for ObservedProfile {
+    fn from(row: &Row) -> Self {
+        let last_seen_at = row.get("last_seen");
+        Self {
+            name: row.get("name"),
+            ranks: row.get("ranks"),
+            legacy: row.get("legacy"),
+            global_level: row.get("global_level"),
+            since: iso(row.get::<_, DateTime<Utc>>("first_seen")),
+            last_seen: iso(last_seen_at),
+            last_seen_at,
+        }
+    }
 }

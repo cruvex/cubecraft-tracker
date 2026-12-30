@@ -1,7 +1,9 @@
 use crate::app::error::Result;
-use crate::model::player::{PlayerGame, PlayerMatch};
+use crate::model::player::{ObservedProfile, PlayerGame, PlayerMatch};
+use chrono::{DateTime, Utc};
 use deadpool_postgres::Pool;
 use std::collections::HashMap;
+use uuid::Uuid;
 
 /// A looked-up player: their uuid, and the name as stored if the lookup was by name.
 pub struct ResolvedPlayer {
@@ -35,6 +37,50 @@ impl PlayerService {
             uuid: owner.uuid,
             ign: Some(owner.ign),
         }))
+    }
+
+    /// A name the mod saw in game but no leaderboard has had: the player last seen with it.
+    pub async fn observed_owner(&self, name: &str) -> Result<Option<ResolvedPlayer>> {
+        let con = self.db_pool.get().await?;
+
+        let stmt = con
+            .prepare_cached(
+                "SELECT player::text AS player_uuid, name
+                 FROM player_observations
+                 WHERE LOWER(name) = LOWER($1::text)
+                 ORDER BY last_seen DESC
+                 LIMIT 1",
+            )
+            .await?;
+
+        Ok(con
+            .query_opt(&stmt, &[&name])
+            .await?
+            .map(|row| ResolvedPlayer {
+                uuid: row.get("player_uuid"),
+                ign: Some(row.get("name")),
+            }))
+    }
+
+    /// The profile the mod last saw the player with.
+    pub async fn observed_profile(&self, uuid: &str) -> Result<Option<ObservedProfile>> {
+        let con = self.db_pool.get().await?;
+
+        let stmt = con
+            .prepare_cached(
+                "SELECT name, ranks, legacy, global_level, first_seen, last_seen
+                 FROM player_observations
+                 WHERE player = $1::text::uuid
+                 ORDER BY first_seen DESC
+                 LIMIT 1",
+            )
+            .await?;
+
+        Ok(con
+            .query_opt(&stmt, &[&uuid])
+            .await?
+            .as_ref()
+            .map(ObservedProfile::from))
     }
 
     /// Batch ign to uuid (case-insensitive, latest wins), keyed by lowercased ign; misses are absent.
@@ -94,11 +140,35 @@ impl PlayerService {
     }
 
     pub async fn ign_by_uuid(&self, uuid: &str) -> Result<Option<String>> {
+        Ok(self.leaderboard_name(uuid).await?.map(|(name, _)| name))
+    }
+
+    /// The most recent name, from a leaderboard or seen in game.
+    pub async fn current_name(
+        &self,
+        uuid: &str,
+        profile: Option<&ObservedProfile>,
+    ) -> Result<Option<String>> {
+        let leaderboard = self.leaderboard_name(uuid).await?;
+        let observed = profile.map(|p| (p.name.clone(), Some(p.last_seen_at)));
+
+        Ok(leaderboard
+            .into_iter()
+            .chain(observed)
+            .max_by_key(|(_, seen)| *seen)
+            .map(|(name, _)| name))
+    }
+
+    /// The player's newest leaderboard name, and when a leaderboard first had it.
+    async fn leaderboard_name(
+        &self,
+        uuid: &str,
+    ) -> Result<Option<(String, Option<DateTime<Utc>>)>> {
         let con = self.db_pool.get().await?;
 
         let stmt = con
             .prepare_cached(
-                "SELECT player_ign
+                "SELECT id, player_ign
                  FROM ign_history
                  WHERE player_uuid = $1::text::uuid
                  ORDER BY id DESC
@@ -109,7 +179,7 @@ impl PlayerService {
         Ok(con
             .query_opt(&stmt, &[&uuid])
             .await?
-            .map(|row| row.get("player_ign")))
+            .map(|row| (row.get("player_ign"), created_at(row.get("id")))))
     }
 
     /// The player's spot on each game's most recent leaderboard; games they're not on are left out.
@@ -162,4 +232,10 @@ impl PlayerService {
             .map(PlayerMatch::from)
             .collect())
     }
+}
+
+/// The scraper uses uuidv7 ids, which carry their creation time.
+fn created_at(id: Uuid) -> Option<DateTime<Utc>> {
+    let (seconds, nanos) = id.get_timestamp()?.to_unix();
+    DateTime::from_timestamp(seconds as i64, nanos)
 }

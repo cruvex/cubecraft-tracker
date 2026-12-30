@@ -9,7 +9,7 @@ import {
   TextDisplayBuilder,
 } from "discord.js";
 
-const accentColor = 0x3aa9ff;
+export const accentColor = 0x3aa9ff;
 
 /** Installable on servers and user accounts, usable in servers and any DM. */
 export function slashCommand(name: string, description: string) {

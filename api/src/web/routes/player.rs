@@ -19,8 +19,16 @@ async fn player_leaderboards(
 ) -> Result<Json<PlayerLeaderboards>> {
     const NOT_FOUND: AppError = AppError::NotFound("Player not found");
 
-    let resolved = player.resolve(&id).await?.ok_or(NOT_FOUND)?;
-    let ign = player.ign_by_uuid(&resolved.uuid).await?.ok_or(NOT_FOUND)?;
+    // Leaderboard names first; a name only the mod has seen is the fallback.
+    let resolved = match player.resolve(&id).await? {
+        Some(resolved) => resolved,
+        None => player.observed_owner(&id).await?.ok_or(NOT_FOUND)?,
+    };
+    let profile = player.observed_profile(&resolved.uuid).await?;
+    let ign = player
+        .current_name(&resolved.uuid, profile.as_ref())
+        .await?
+        .ok_or(NOT_FOUND)?;
     let games = player.leaderboards(&resolved.uuid).await?;
 
     Ok(Json(PlayerLeaderboards {
@@ -29,6 +37,7 @@ async fn player_leaderboards(
         matched_ign: resolved.ign.unwrap_or_else(|| ign.clone()),
         ign,
         games,
+        profile,
     }))
 }
 

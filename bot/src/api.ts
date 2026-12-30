@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 // The api service's private domain on Railway.
-const apiUrl = (process.env.API_URL ?? "http://localhost:4000").replace(/\/+$/, "");
+const apiUrl = (process.env.API_URL ?? "http://localhost:8080").replace(/\/+$/, "");
 
 const GameSchema = z.object({
   id: z.number(),
@@ -35,6 +35,16 @@ const PlayerSchema = z.object({
       position: z.number(),
     }),
   ),
+  // What the cubecraft-plus mod last saw in game. Optional so an older API still parses.
+  profile: z
+    .object({
+      ranks: z.array(z.string()),
+      // A permanent Iron, Diamond or Obsidian rank rather than a subscription.
+      legacy: z.boolean(),
+      globalLevel: z.number(),
+      lastSeen: z.string(),
+    })
+    .nullish(),
 });
 
 export type Player = z.infer<typeof PlayerSchema>;

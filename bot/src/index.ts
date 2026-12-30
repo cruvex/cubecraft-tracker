@@ -1,6 +1,7 @@
 import { Client, Events, GatewayIntentBits, MessageFlags, type Interaction } from "discord.js";
 import { loadGames } from "./api";
 import { commands } from "./commands";
+import { loadRankEmojis } from "./emojis";
 import { registerCommands } from "./register";
 
 const token = process.env.DISCORD_TOKEN;
@@ -13,6 +14,10 @@ const client = new Client({ intents: [GatewayIntentBits.Guilds] });
 
 client.once(Events.ClientReady, (ready) => {
   console.log(`Logged in as ${ready.user.tag}`);
+  // Not fatal: /player just shows no rank tags.
+  loadRankEmojis(ready)
+    .then((count) => console.log(`Loaded rank glyphs for ${count} ranks`))
+    .catch((err) => console.error("Loading rank emojis failed:", err));
 });
 
 client.on(Events.InteractionCreate, (interaction) => {
