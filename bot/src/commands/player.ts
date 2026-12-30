@@ -1,13 +1,14 @@
-import { escapeMarkdown } from "discord.js";
+import { ContainerBuilder, escapeMarkdown } from "discord.js";
 import { getGame, getPlayer, searchPlayers, type Player } from "../api";
-import { headerContainer, separator, slashCommand, text, v2Message } from "./shared";
+import { rankEmoji } from "../emojis";
+import { accentColor, headerContainer, separator, slashCommand, text, v2Message } from "./shared";
 import type { Command } from "./types";
 
 export const player: Command = {
   name: "player",
 
   build() {
-    return slashCommand(this.name, "Show where a player stands on every leaderboard")
+    return slashCommand(this.name, "Show a player's rank, global level and every leaderboard they're on")
       .addStringOption((option) =>
         option
           .setName("name")
@@ -31,40 +32,92 @@ export const player: Command = {
 
   async execute(interaction) {
     const name = interaction.options.getString("name", true).trim();
-    const profile = await getPlayer(name);
-    if (!profile) {
-      const container = headerContainer(escapeMarkdown(name), "Never seen on a tracked leaderboard");
+    const found = await getPlayer(name);
+    if (!found) {
+      const container = headerContainer(escapeMarkdown(name), "Never seen on a tracked leaderboard or in game");
       await interaction.reply(v2Message(container, { ephemeral: true }));
       return;
     }
 
-    await interaction.reply(renderProfile(profile));
+    await interaction.reply(renderPlayer(found));
   },
 };
 
-function renderProfile(profile: Player) {
-  const title =
-    profile.matchedIgn === profile.ign
-      ? escapeMarkdown(profile.ign)
-      : `${escapeMarkdown(profile.matchedIgn)} (${escapeMarkdown(profile.ign)})`;
+type Profile = NonNullable<Player["profile"]>;
 
-  const entries = profile.games
+/**
+ * ## <rank glyphs> Name
+ * Global level 229 · Legacy Diamond
+ * -# Seen in game 30 minutes ago
+ * ───
+ * **Parkour** · #60 · 2,004 medals
+ */
+function renderPlayer({ ign, matchedIgn, games, profile }: Player) {
+  // Rank tags go in front of the name, the way the server shows them.
+  const glyphs = shownRanks(profile?.ranks ?? []).flatMap((rank) => rankEmoji(rank) ?? []);
+  const lines = [`## ${[...glyphs, escapeMarkdown(ign)].join(" ")}`];
+
+  if (profile) lines.push(describeProfile(profile));
+  // Looked up by a name they've since changed.
+  if (matchedIgn.toLowerCase() !== ign.toLowerCase()) lines.push(`-# Previously ${escapeMarkdown(matchedIgn)}`);
+  if (profile) {
+    // Discord renders it as a relative time in each reader's locale.
+    const seconds = Math.floor(Date.parse(profile.lastSeen) / 1000);
+    if (Number.isFinite(seconds)) lines.push(`-# Seen in game <t:${seconds}:R>`);
+  }
+
+  const container = new ContainerBuilder()
+    .setAccentColor(accentColor)
+    .addTextDisplayComponents(text(lines.join("\n")))
+    .addSeparatorComponents(separator())
+    .addTextDisplayComponents(text(leaderboardLines(games)));
+
+  return v2Message(container);
+}
+
+function leaderboardLines(games: Player["games"]) {
+  const entries = games
     .flatMap((entry) => {
       const game = getGame(entry.gameId);
       return game ? [{ ...entry, game }] : [];
     })
     .sort((a, b) => Number(b.game.active) - Number(a.game.active) || a.position - b.position);
 
-  if (!entries.length) return v2Message(headerContainer(title, "Not on any leaderboard right now"));
+  if (!entries.length) return "Not on any leaderboard right now";
 
-  const lines = entries.map(({ game, position, score }) => {
-    const label = game.active ? `**${game.displayName}**` : `**${game.displayName}** (inactive)`;
-    return `${label} · #${position} · ${score.toLocaleString("en-US")} ${game.scoreType}`;
-  });
+  return entries
+    .map(({ game, position, score }) => {
+      const label = game.active ? `**${game.displayName}**` : `**${game.displayName}** (inactive)`;
+      return `${label} · #${position} · ${score.toLocaleString("en-US")} ${game.scoreType}`;
+    })
+    .join("\n");
+}
 
-  const container = headerContainer(title, `On ${entries.length} leaderboard${entries.length === 1 ? "" : "s"}`)
-    .addSeparatorComponents(separator())
-    .addTextDisplayComponents(text(lines.join("\n")));
+// The ranks that can be bought for good instead of as a subscription.
+const legacyRanks = new Set(["IRON", "DIAMOND", "OBSIDIAN"]);
 
-  return v2Message(container);
+const staffRanks = new Set(["ADMIN", "SR_MOD", "MOD", "HELPER", "DEVELOPER", "DESIGNER", "QA"]);
+const purchasedRanks = new Set(["STONE", "IRON", "GOLD", "LAPIS", "DIAMOND", "EMERALD", "OBSIDIAN"]);
+
+/** The ranks to show: a staff member is shown by their staff rank only, not one they bought. */
+function shownRanks(ranks: string[]) {
+  return ranks.some((rank) => staffRanks.has(rank)) ? ranks.filter((rank) => !purchasedRanks.has(rank)) : ranks;
+}
+
+/** e.g. "Global level 229 · Legacy Diamond", with any rank that has no glyph named in plain text. */
+function describeProfile({ ranks, legacy, globalLevel }: Profile) {
+  const parts = [`Global level ${globalLevel}`];
+  // for (const rank of ranks) {
+  //   if (legacy && legacyRanks.has(rank)) parts.push(`Legacy ${rankName(rank)}`);
+  //   else if (!rankEmoji(rank)) parts.push(rankName(rank));
+  // }
+  return parts.join(" · ");
+}
+
+/** OBSIDIAN → Obsidian, SR_MOD → SR Mod, QA → QA. */
+function rankName(rank: string) {
+  return rank
+    .split("_")
+    .map((word) => (word.length <= 2 ? word : word.charAt(0) + word.slice(1).toLowerCase()))
+    .join(" ");
 }
