@@ -7,6 +7,7 @@
 // Search reuses the existing /search/players endpoint (returns { uuid, ign }).
 import { el } from "./dom.js";
 import { state } from "./state.js";
+import { trackEvent } from "./analytics.js";
 import { apiFetch, endpoints } from "./api.js";
 import {
   loadComparisonChart,
@@ -50,13 +51,21 @@ function setSelection(players) {
   loadComparisonChart(players);
 }
 
-/** @param {{ uuid: string, ign: string }} player */
-function addPlayer(player) {
+/**
+ * @param {{ uuid: string, ign: string }} player
+ * @param {string} source where it was added from, for the stats
+ */
+function addPlayer(player, source) {
   if (!player?.ign || isSelected(player)) return;
   // Adding from the default view keeps the current top gainers and appends.
   state.comparisonPlayers = [...currentPlayers(), player];
   saveComparisonState();
   renderSelection();
+  trackEvent("comparison-add", {
+    game: state.currentGame?.name,
+    source,
+    players: state.comparisonPlayers.length,
+  });
   // No full refetch: only the new player is fetched and merged into the cache.
   appendComparisonPlayer(player);
 }
@@ -66,10 +75,11 @@ function addPlayer(player) {
  * player profile). Returns true if the player was newly added, false if they
  * were already shown.
  * @param {{ uuid: string, ign: string }} player
+ * @param {string} source
  */
-export function addToComparison(player) {
+export function addToComparison(player, source) {
   if (!player?.ign || isSelected(player)) return false;
-  addPlayer(player);
+  addPlayer(player, source);
   return true;
 }
 
@@ -218,7 +228,7 @@ function showDropdown(items) {
       e.preventDefault();
       el("comparisonSearch").value = "";
       hideDropdown();
-      addPlayer(player);
+      addPlayer(player, "search");
     });
     dropdown.appendChild(li);
   });
@@ -280,7 +290,7 @@ export function setupComparisonSelection() {
       const player = dropdownItems[autocompleteIndex];
       input.value = "";
       hideDropdown();
-      addPlayer(player);
+      addPlayer(player, "search");
     }
   };
 

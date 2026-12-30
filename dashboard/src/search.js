@@ -24,7 +24,7 @@ function showDropdown(items) {
       el("playerSearch").value = player.ign;
       dropdown.hidden = true;
       state.autocompleteSelectedIndex = -1;
-      loadPlayerProfile(player.uuid);
+      loadPlayerProfile(player.uuid, { source: "search" });
     });
     dropdown.appendChild(li);
   });
@@ -61,7 +61,7 @@ export function setupSearch() {
     const query = el("playerSearch").value.trim();
     if (query) {
       hideDropdown();
-      loadPlayerProfile(query);
+      loadPlayerProfile(query, { source: "search" });
     }
   };
 
@@ -74,12 +74,12 @@ export function setupSearch() {
         const li = items[idx];
         el("playerSearch").value = li.textContent;
         hideDropdown();
-        loadPlayerProfile(li.dataset.uuid || li.textContent);
+        loadPlayerProfile(li.dataset.uuid || li.textContent, { source: "search" });
       } else {
         const query = el("playerSearch").value.trim();
         if (query) {
           hideDropdown();
-          loadPlayerProfile(query);
+          loadPlayerProfile(query, { source: "search" });
         }
       }
     }

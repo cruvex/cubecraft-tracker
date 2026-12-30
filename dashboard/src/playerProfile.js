@@ -2,6 +2,7 @@
 // stats + the score-over-time chart.
 import { el, formatUuid } from "./dom.js";
 import { state, subscribe } from "./state.js";
+import { trackEvent } from "./analytics.js";
 import { apiFetch, endpoints } from "./api.js";
 import { updatePath } from "./router.js";
 import { renderPlayerChart, destroyPlayerChart } from "./charts/playerChart.js";
@@ -21,7 +22,7 @@ function syncAddToComparisonBtn(player) {
   btn.textContent = added ? "✓ In comparison" : "+ Add to comparison";
   btn.classList.toggle("added", added);
   btn.onclick = () => {
-    addToComparison(player);
+    addToComparison(player, "profile");
     syncAddToComparisonBtn(player);
   };
 }
@@ -37,7 +38,7 @@ document.addEventListener("comparison:rendered", () => {
 
 // A game change invalidates the profile's data (app.js clears it), so refetch.
 subscribe(["game"], () => {
-  if (state.currentPlayer) return loadPlayerProfile(state.currentPlayer.ign, true);
+  if (state.currentPlayer) return loadPlayerProfile(state.currentPlayer.ign, { forceFetch: true });
 });
 
 subscribe(["topGainersPeriod"], () => {
@@ -52,7 +53,8 @@ export function scrollToPlayerProfile() {
   }
 }
 
-export async function loadPlayerProfile(idOrIgn, forceFetch = false) {
+/** `source` is how the visitor got to the player; reloads leave it out, so they are not counted as opening one. */
+export async function loadPlayerProfile(idOrIgn, { forceFetch = false, source } = {}) {
   if (!idOrIgn) return;
 
   const scoreType = state.currentGame?.scoreType || "Wins";
@@ -79,11 +81,22 @@ export async function loadPlayerProfile(idOrIgn, forceFetch = false) {
     state.currentPlayer = { id: scoreData.player, ign: scoreData.ign, period, data: scoreData };
 
     updatePath();
+    if (source) {
+      trackEvent("player-open", { player: scoreData.ign, game: state.currentGame.name, source });
+    }
     renderPlayerProfile(scoreData, scoreType);
   } catch (err) {
     console.error(err);
     el("playerProfile").style.display = "none";
     el("errorState").style.display = "block";
+
+    if (err.status !== 404) {
+      el("errorTitle").innerText = "Couldn't Load Player";
+      el("errorMessage").innerText = "Something went wrong while loading this player. Please try again.";
+      return;
+    }
+
+    if (source) trackEvent("player-not-found", { game: state.currentGame?.name, source });
     el("errorTitle").innerText = "Player Not Found";
     el("errorMessage").innerText = `Player '${idOrIgn}' is not on the ${
       state.currentGame?.displayName || "selected game"

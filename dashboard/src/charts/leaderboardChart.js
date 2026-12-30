@@ -274,7 +274,7 @@ function renderLeaderboardChart(data) {
         if (elements.length > 0) {
           const index = elements[0].index;
           const player = rows[index];
-          loadPlayerProfile(player.player);
+          loadPlayerProfile(player.player, { source: "leaderboard" });
           scrollToPlayerProfile();
         }
       },

@@ -1,6 +1,7 @@
 // Sidebar "Top Gainers" list and its period dropdown.
 import { el, currentMonth } from "./dom.js";
 import { state, subscribe, notify } from "./state.js";
+import { trackEvent } from "./analytics.js";
 import { apiFetch, endpoints } from "./api.js";
 import { renderLabels } from "./labels.js";
 import { loadPlayerProfile, scrollToPlayerProfile } from "./playerProfile.js";
@@ -45,7 +46,11 @@ subscribe(["game"], async () => {
 
 subscribe(["topGainersPeriod"], loadTopGainers);
 
-el("topGainersPeriod").onchange = (e) => selectPeriod(e.target.value);
+el("topGainersPeriod").onchange = (e) => {
+  selectPeriod(e.target.value);
+  const { days, month, year } = selectedPeriod();
+  trackEvent("period-change", { chart: "top-gainers", period: days ? `${days}d` : month || year });
+};
 renderPeriodOptions();
 
 function selectPeriod(period) {
@@ -166,13 +171,13 @@ function renderTopGainers(data) {
     setAddedState(addBtn, isInComparison(row.ign));
     addBtn.onclick = (e) => {
       e.stopPropagation(); // don't open the player profile
-      addToComparison({ uuid: row.player, ign: row.ign });
+      addToComparison({ uuid: row.player, ign: row.ign }, "top-gainers");
       setAddedState(addBtn, true); // snappy; the render event re-syncs all rows
     };
 
     item.onclick = () => {
       if (state.currentPlayer && state.currentPlayer.id === row.player) return;
-      loadPlayerProfile(row.player);
+      loadPlayerProfile(row.player, { source: "top-gainers" });
       scrollToPlayerProfile();
     };
 

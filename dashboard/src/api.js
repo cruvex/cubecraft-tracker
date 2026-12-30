@@ -1,13 +1,21 @@
 // API client: a thin fetch wrapper plus explicit endpoint builders, so no URL substring sniffing.
 
+import { trackLoadError } from "./analytics.js";
+
 const API_BASE = "/api";
 
-/** Fetch JSON from an `endpoints.*` path or an absolute URL. Throws on non-2xx. */
+/** Fetch JSON from an `endpoints.*` path or an absolute URL. Throws on non-2xx, with the code in `status`. */
 export async function apiFetch(path) {
   const url = /^https?:\/\//.test(path) ? path : `${API_BASE}${path}`;
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`API Error: ${res.status}`);
-  return res.json();
+  try {
+    const res = await fetch(url);
+    if (!res.ok) throw Object.assign(new Error(`API Error: ${res.status}`), { status: res.status });
+    return await res.json();
+  } catch (err) {
+    // A 404 is an answer, not a failure.
+    if (err.status !== 404) trackLoadError(path, err.status ?? "network");
+    throw err;
+  }
 }
 
 /** Build a query string from defined, non-empty params. */

@@ -1,5 +1,6 @@
 // Entry point: bootstraps the dashboard and wires the top-level controls; feature logic lives in the imports.
 import { state, notify } from "./state.js";
+import { trackEvent } from "./analytics.js";
 import { Chart } from "./charts/register.js";
 import { el } from "./dom.js";
 import { apiFetch, endpoints } from "./api.js";
@@ -71,6 +72,7 @@ function showServerView() {
         .forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
       state.serverHours = Number(btn.dataset.hours);
+      trackEvent("period-change", { chart: "server-population", period: `${state.serverHours}h` });
 
       notify("serverHours");
     };
@@ -155,6 +157,7 @@ async function bootstrapGameView({ gameName: initialGameName, playerIgn: initial
         .forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
       state.populationHours = Number(btn.dataset.hours);
+      trackEvent("period-change", { chart: "game-population", period: `${state.populationHours}h` });
 
       notify("populationHours");
     };
@@ -168,6 +171,7 @@ async function bootstrapGameView({ gameName: initialGameName, playerIgn: initial
         .forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
       state.leaderboardDays = Number(btn.dataset.days);
+      trackEvent("period-change", { chart: "leaderboard", period: `${state.leaderboardDays}d` });
 
       updateLeaderboardDescription();
       notify("leaderboardDays");
@@ -181,6 +185,7 @@ async function bootstrapGameView({ gameName: initialGameName, playerIgn: initial
 
     el("comparisonTimeframe").onchange = (e) => {
       state.comparisonDays = Number(e.target.value);
+      trackEvent("period-change", { chart: "comparison", period: `${state.comparisonDays}d` });
       saveComparisonState();
       loadComparisonChart(state.comparisonPlayers);
     };
@@ -203,7 +208,7 @@ async function bootstrapGameView({ gameName: initialGameName, playerIgn: initial
     // Same fan-out as a game change, so the initial load never drifts from it.
     await Promise.all([
       notify("game"),
-      initialPlayerIgn ? loadPlayerProfile(initialPlayerIgn) : Promise.resolve(),
+      initialPlayerIgn ? loadPlayerProfile(initialPlayerIgn, { source: "link" }) : Promise.resolve(),
     ]);
     if (!initialPlayerIgn) {
       updatePath();
@@ -216,6 +221,7 @@ async function bootstrapGameView({ gameName: initialGameName, playerIgn: initial
 
   setupSearch();
   setupComparisonSelection();
+  document.querySelector(".discord-link").addEventListener("click", () => trackEvent("discord-click"));
 
   el("displayModeToggle").onclick = (e) => {
     const btn = e.target.closest(".toggle-btn");
