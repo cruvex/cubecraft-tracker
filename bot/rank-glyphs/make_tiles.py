@@ -10,7 +10,7 @@ for the 11px ones. A tag that is not a whole number of tiles wide gets extra bac
 both sides of its text, instead of ending in a transparent strip.
 
 Output is rank_<rank>_<n>.png, numbered from 1, scaled up with nearest-neighbour so Discord's
-smooth downscaling keeps the pixels sharp. Upload with bot/scripts/upload-emojis.ts.
+smooth downscaling keeps the pixels sharp.
 
     python bot/rank-glyphs/make_tiles.py
 """

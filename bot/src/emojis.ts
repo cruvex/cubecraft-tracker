@@ -5,7 +5,7 @@ import type { Client } from "discord.js";
 //
 // Discord fits every emoji into a square, so a wide rank tag shrinks to a sliver. Each tag is
 // therefore uploaded as square tiles, `rank_<rank>_<n>`, numbered from 1 and shown side by
-// side; rank-glyphs/make_tiles.py makes them and scripts/upload-emojis.ts uploads them.
+// side; rank-glyphs/make_tiles.py makes them.
 let tiles = new Map<string, string[]>();
 
 export async function loadRankEmojis(client: Client<true>) {
