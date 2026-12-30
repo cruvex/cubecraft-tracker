@@ -14,6 +14,10 @@ pub enum AppError {
     Unauthorized(&'static str),
     /// Something we depend on, Mojang in practice, is down. The mod retries later on this.
     ServiceUnavailable(&'static str),
+    /// `retry_after` is in seconds.
+    TooManyRequests {
+        retry_after: u64,
+    },
     InternalServerError,
 }
 
@@ -35,6 +39,12 @@ impl IntoResponse for AppError {
             AppError::ServiceUnavailable(msg) => (
                 StatusCode::SERVICE_UNAVAILABLE,
                 Json(json!({ "error": msg })),
+            )
+                .into_response(),
+            AppError::TooManyRequests { retry_after } => (
+                StatusCode::TOO_MANY_REQUESTS,
+                [(header::RETRY_AFTER, retry_after.to_string())],
+                Json(json!({ "error": "Too many requests" })),
             )
                 .into_response(),
             AppError::InternalServerError => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
