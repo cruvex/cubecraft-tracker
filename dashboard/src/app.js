@@ -107,6 +107,12 @@ async function showGameView(route) {
   if (route.playerIgn) loadPlayerProfile(route.playerIgn);
 }
 
+/** How the visitor got to a player in the address bar, so refreshing is not counted as following a link. */
+function pageLoadSource() {
+  const [load] = performance.getEntriesByType("navigation");
+  return load?.type === "reload" ? "reload" : "link";
+}
+
 async function bootstrapGameView({ gameName: initialGameName, playerIgn: initialPlayerIgn }) {
   // Restore the persisted comparison view before any chart loads.
   loadComparisonState();
@@ -208,7 +214,7 @@ async function bootstrapGameView({ gameName: initialGameName, playerIgn: initial
     // Same fan-out as a game change, so the initial load never drifts from it.
     await Promise.all([
       notify("game"),
-      initialPlayerIgn ? loadPlayerProfile(initialPlayerIgn, { source: "link" }) : Promise.resolve(),
+      initialPlayerIgn ? loadPlayerProfile(initialPlayerIgn, { source: pageLoadSource() }) : Promise.resolve(),
     ]);
     if (!initialPlayerIgn) {
       updatePath();
