@@ -51,6 +51,31 @@ function assignColors(igns) {
   return colorAssignments;
 }
 
+// Enough for about one point per pixel.
+const MAX_POINTS = 1000;
+
+/** The times the leaderboard was read, thinned to the last one in each of MAX_POINTS equal steps. */
+function readingTimes(series, minTime, maxTime) {
+  const step = (maxTime - minTime) / MAX_POINTS;
+  const times = series.flatMap(({ data }) => data.map((d) => d.x)).sort((a, b) => a - b);
+  return [...new Map(times.map((x) => [Math.floor((x - minTime) / step), x])).values()];
+}
+
+/**
+ * One point per reading, so every player has a value when hovering. Only changes are
+ * stored, so a reading between two equal scores had that score too; otherwise the
+ * player was not on the leaderboard and gets null.
+ */
+function scoresAt(times, data) {
+  let next = 0;
+  return times.map((x) => {
+    while (next < data.length && data[next].x <= x) next++;
+    const before = data[next - 1];
+    const known = before && (before.x === x || before.y === data[next]?.y);
+    return { x, y: known ? before.y : null };
+  });
+}
+
 let comparisonChart = null;
 
 export function destroyComparisonChart() {
@@ -147,12 +172,14 @@ export function renderComparisonChart(players) {
     })
     .filter((d) => d.data.length);
 
+  const times = readingTimes(withData, minTime, maxTime);
+
   // Stable per-player colours, assigned to the players actually drawn.
   const colorByIgn = assignColors(withData.map((d) => d.ign));
   const datasets = withData.map((d) => ({
     ign: d.ign,
     color: colorByIgn.get(d.ign.toLowerCase()),
-    data: d.data,
+    data: scoresAt(times, d.data),
     // Toggled-off lines stay in the dataset (keeping their colour) but are hidden;
     // Chart.js also excludes hidden datasets from axis scaling.
     hidden: state.comparisonHidden?.has(d.ign.toLowerCase()) ?? false,
@@ -183,6 +210,7 @@ export function renderComparisonChart(players) {
         borderColor: d.color,
         backgroundColor: d.color,
         tension: 0,
+        spanGaps: true,
         pointRadius: 0,
         pointHoverRadius: isMobile ? 4 : 5,
         pointBackgroundColor: d.color,
@@ -194,7 +222,7 @@ export function renderComparisonChart(players) {
       animation: false,
       responsive: true,
       maintainAspectRatio: false,
-      interaction: { mode: "nearest", axis: "x", intersect: false },
+      interaction: { mode: "index", intersect: false },
       layout: {
         padding: {
           left: isSmall ? 2 : 5,
