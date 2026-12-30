@@ -3,14 +3,22 @@
 
     redir /discord https://discord.gg/h3zht7WUhG
 
-    # proxy API calls to the Bun service via Railway's private network
+    # Old address; the API still works there for open tabs.
+    @oldHost {
+        host cubestats.up.railway.app
+        not path /api/*
+    }
+    redir @oldHost https://cubecraftplus.net{uri} permanent
+
+    # API, over the private network.
     handle /api/* {
         reverse_proxy {$BACKEND_URL}
     }
 
-    # serve the SPA, fall back to index.html for client-side routing
+    # Dashboard. Routes must match dashboard/src/router.js; other paths are files or a 404.
     handle {
-        try_files {path} /index.html
+        @route path / /server /games/*
+        rewrite @route /index.html
         file_server
     }
 }
