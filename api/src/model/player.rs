@@ -61,17 +61,21 @@ pub struct ObservedProfile {
     /// When the profile last changed.
     pub since: String,
     pub last_seen: String,
+    #[serde(skip)]
+    pub last_seen_at: DateTime<Utc>,
 }
 
 impl From<&Row> for ObservedProfile {
     fn from(row: &Row) -> Self {
+        let last_seen_at = row.get("last_seen");
         Self {
             name: row.get("name"),
             ranks: row.get("ranks"),
             legacy: row.get("legacy"),
             global_level: row.get("global_level"),
             since: iso(row.get::<_, DateTime<Utc>>("first_seen")),
-            last_seen: iso(row.get::<_, DateTime<Utc>>("last_seen")),
+            last_seen: iso(last_seen_at),
+            last_seen_at,
         }
     }
 }
