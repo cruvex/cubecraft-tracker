@@ -1,4 +1,4 @@
-import { ContainerBuilder, escapeMarkdown } from "discord.js";
+import { ContainerBuilder, escapeMarkdown, SectionBuilder, ThumbnailBuilder } from "discord.js";
 import { getGame, getPlayer, searchPlayers, type Player } from "../api";
 import { rankEmoji } from "../emojis";
 import { accentColor, headerContainer, separator, slashCommand, text, v2Message } from "./shared";
@@ -46,13 +46,14 @@ export const player: Command = {
 type Profile = NonNullable<Player["profile"]>;
 
 /**
+ * With the player's face on the right:
  * ## <rank glyphs> Name
  * Global level 229 · Legacy Diamond
  * -# Seen in game 30 minutes ago
  * ───
  * **Parkour** · #60 · 2,004 medals
  */
-function renderPlayer({ ign, matchedIgn, games, profile }: Player) {
+function renderPlayer({ player: uuid, ign, matchedIgn, games, profile }: Player) {
   // Rank tags go in front of the name, the way the server shows them.
   const glyphs = shownRanks(profile?.ranks ?? []).flatMap((rank) => rankEmoji(rank) ?? []);
   const lines = [`## ${[...glyphs, escapeMarkdown(ign)].join(" ")}`];
@@ -66,9 +67,14 @@ function renderPlayer({ ign, matchedIgn, games, profile }: Player) {
     if (Number.isFinite(seconds)) lines.push(`-# Seen in game <t:${seconds}:R>`);
   }
 
+  // Discord loads the image itself, so a slow or failing crafthead never holds up the reply.
+  const face = new ThumbnailBuilder()
+    .setURL(`https://crafthead.net/helm/${uuid}/128`)
+    .setDescription(`${ign}'s face`);
+
   const container = new ContainerBuilder()
     .setAccentColor(accentColor)
-    .addTextDisplayComponents(text(lines.join("\n")))
+    .addSectionComponents(new SectionBuilder().addTextDisplayComponents(text(lines.join("\n"))).setThumbnailAccessory(face))
     .addSeparatorComponents(separator())
     .addTextDisplayComponents(text(leaderboardLines(games)));
 

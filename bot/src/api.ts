@@ -26,6 +26,8 @@ const LeaderboardSchema = z.object({
 export type LeaderboardRow = z.infer<typeof LeaderboardSchema>["rows"][number];
 
 const PlayerSchema = z.object({
+  // The player's uuid.
+  player: z.string(),
   ign: z.string(),
   matchedIgn: z.string(),
   games: z.array(
