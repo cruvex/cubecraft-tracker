@@ -110,7 +110,7 @@ export function updatePath() {
   setTitle("game");
 }
 
-const SITE_NAME = "CubeCraft Tracker";
+const SITE_NAME = "CubeCraft+";
 
 /** Name the tab after what the address bar now points at; a bookmark should read back the same. */
 export function setTitle(view) {
