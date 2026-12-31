@@ -24,12 +24,13 @@ async fn player_leaderboards(
         Some(resolved) => resolved,
         None => player.observed_owner(&id).await?.ok_or(NOT_FOUND)?,
     };
-    let profile = player.observed_profile(&resolved.uuid).await?;
-    let ign = player
-        .current_name(&resolved.uuid, profile.as_ref())
-        .await?
-        .ok_or(NOT_FOUND)?;
-    let games = player.leaderboards(&resolved.uuid).await?;
+    // At the same time, as most of a query's cost is the trip to the database.
+    let (leaderboard_name, profile, games) = tokio::try_join!(
+        player.leaderboard_name(&resolved.uuid),
+        player.observed_profile(&resolved.uuid),
+        player.leaderboards(&resolved.uuid),
+    )?;
+    let ign = PlayerService::current_name(leaderboard_name, profile.as_ref()).ok_or(NOT_FOUND)?;
 
     Ok(Json(PlayerLeaderboards {
         player: resolved.uuid,

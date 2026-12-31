@@ -144,23 +144,21 @@ impl PlayerService {
     }
 
     /// The most recent name, from a leaderboard or seen in game.
-    pub async fn current_name(
-        &self,
-        uuid: &str,
+    pub fn current_name(
+        leaderboard: Option<(String, Option<DateTime<Utc>>)>,
         profile: Option<&ObservedProfile>,
-    ) -> Result<Option<String>> {
-        let leaderboard = self.leaderboard_name(uuid).await?;
+    ) -> Option<String> {
         let observed = profile.map(|p| (p.name.clone(), Some(p.last_seen_at)));
 
-        Ok(leaderboard
+        leaderboard
             .into_iter()
             .chain(observed)
             .max_by_key(|(_, seen)| *seen)
-            .map(|(name, _)| name))
+            .map(|(name, _)| name)
     }
 
     /// The player's newest leaderboard name, and when a leaderboard first had it.
-    async fn leaderboard_name(
+    pub async fn leaderboard_name(
         &self,
         uuid: &str,
     ) -> Result<Option<(String, Option<DateTime<Utc>>)>> {
