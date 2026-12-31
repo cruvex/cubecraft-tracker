@@ -5,7 +5,7 @@ use crate::model::leaderboard::{BoardPlace, Leaderboard};
 use crate::model::map::GameMap;
 use crate::model::population::GamePopulation;
 use crate::model::score::{PlayerHistory, PlayerScores, TopGainer, TopGainerMonth};
-use crate::service::{Bounds, GameService, PlayerService, ScoreService};
+use crate::service::{Bounds, GameService, PlayerService, ScoreService, parse_uuid};
 use crate::web::params::{Params, game_id};
 use axum::extract::{Path, Query, State};
 use axum::routing::get;
@@ -141,7 +141,6 @@ async fn players_history(
 ) -> Result<Json<Vec<PlayerHistory>>> {
     let id = game_id(&id)?;
 
-    let is_ign = |value: &str| value.encode_utf16().count() < 32;
     let ids: Vec<&str> = params
         .get("ids")
         .unwrap_or_default()
@@ -150,21 +149,17 @@ async fn players_history(
         .filter(|value| !value.is_empty())
         .collect();
 
-    // Accept either uuids or igns; unresolved igns are dropped.
+    // Accept either uuids or igns; anything that resolves to neither is dropped.
     let igns: Vec<String> = ids
         .iter()
-        .filter(|value| is_ign(value))
+        .filter(|value| parse_uuid(value).is_none())
         .map(|value| value.to_string())
         .collect();
     let uuid_by_ign = player.uuids_by_igns(&igns).await?;
     let uuids: Vec<String> = ids
         .iter()
         .filter_map(|value| {
-            if is_ign(value) {
-                uuid_by_ign.get(&value.to_lowercase()).cloned()
-            } else {
-                Some(value.to_string())
-            }
+            parse_uuid(value).or_else(|| uuid_by_ign.get(&value.to_lowercase()).cloned())
         })
         .collect();
 

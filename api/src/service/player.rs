@@ -11,6 +11,11 @@ pub struct ResolvedPlayer {
     pub ign: Option<String>,
 }
 
+/// The id as a dashed uuid, or `None` if it isn't one and can only be a name.
+pub fn parse_uuid(id: &str) -> Option<String> {
+    Uuid::try_parse(id).ok().map(|uuid| uuid.to_string())
+}
+
 #[derive(Clone)]
 pub struct PlayerService {
     db_pool: Pool,
@@ -23,13 +28,8 @@ impl PlayerService {
 
     /// Resolve an id which could be a uuid or an ign.
     pub async fn resolve(&self, id: &str) -> Result<Option<ResolvedPlayer>> {
-        let length = id.encode_utf16().count();
-
-        if length >= 32 && (id.contains('-') || length == 32) {
-            return Ok(Some(ResolvedPlayer {
-                uuid: id.to_string(),
-                ign: None,
-            }));
+        if let Some(uuid) = parse_uuid(id) {
+            return Ok(Some(ResolvedPlayer { uuid, ign: None }));
         }
 
         let owner = self.ign_owner(id).await?;
@@ -236,4 +236,21 @@ impl PlayerService {
 fn created_at(id: Uuid) -> Option<DateTime<Utc>> {
     let (seconds, nanos) = id.get_timestamp()?.to_unix();
     DateTime::from_timestamp(seconds as i64, nanos)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tells_uuids_from_names() {
+        let uuid = "d8aa305e-264d-49b8-84ca-aaec79594666";
+        assert_eq!(parse_uuid(uuid).as_deref(), Some(uuid));
+        assert_eq!(parse_uuid(&uuid.replace('-', "")).as_deref(), Some(uuid));
+
+        assert_eq!(parse_uuid("cruvex"), None);
+        // Shaped like a uuid, but not hex.
+        assert_eq!(parse_uuid("zzzzzzzz-zzzz-zzzz-zzzz-zzzzzzzzzzzz"), None);
+        assert_eq!(parse_uuid(&"z".repeat(32)), None);
+    }
 }
