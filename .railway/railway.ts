@@ -89,6 +89,9 @@ export default defineRailway((ctx) => {
     env: {
       API_URL: apiUrl,
       DISCORD_TOKEN: preserve(),
+      UMAMI_URL: "http://${{umami.RAILWAY_PRIVATE_DOMAIN}}:3000",
+      // The "Discord bot" website in Umami. Without it nothing is tracked.
+      UMAMI_WEBSITE_ID: preserve(),
     },
   });
 

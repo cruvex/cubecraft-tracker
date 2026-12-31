@@ -1,5 +1,6 @@
 import { Client, Events, GatewayIntentBits, MessageFlags, type Interaction } from "discord.js";
-import { loadGames } from "./api";
+import { trackEvent } from "./analytics";
+import { getGame, loadGames } from "./api";
 import { commands } from "./commands";
 import { loadRankEmojis } from "./emojis";
 import { registerCommands } from "./register";
@@ -26,11 +27,17 @@ client.on(Events.InteractionCreate, (interaction) => {
 
 async function handleInteraction(interaction: Interaction) {
   if (interaction.isChatInputCommand()) {
+    const gameId = interaction.options.getInteger("game");
+    trackEvent(interaction, "command", {
+      command: interaction.commandName,
+      game: gameId === null ? undefined : getGame(gameId)?.displayName,
+    });
     await commands.get(interaction.commandName)?.execute(interaction);
   } else if (interaction.isAutocomplete()) {
     await commands.get(interaction.commandName)?.autocomplete?.(interaction);
   } else if (interaction.isButton()) {
     const [name, ...args] = interaction.customId.split(":");
+    trackEvent(interaction, "button", { command: name });
     await commands.get(name!)?.button?.(interaction, args);
   }
 }
@@ -38,6 +45,9 @@ async function handleInteraction(interaction: Interaction) {
 async function reportError(interaction: Interaction, err: unknown) {
   console.error(`Interaction ${interaction.id} failed:`, err);
   if (!interaction.isRepliable()) return;
+
+  const command = interaction.isCommand() ? interaction.commandName : interaction.customId.split(":")[0];
+  trackEvent(interaction, "command-error", { command });
 
   const content = "Something went wrong talking to the tracker. Try again in a bit.";
   try {
