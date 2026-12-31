@@ -17,7 +17,7 @@
 
     # Dashboard. Routes must match dashboard/src/router.js; other paths are files or a 404.
     handle {
-        @route path / /server /games/*
+        @route path / /server /privacy /games/*
         rewrite @route /index.html
         file_server
     }

@@ -40,7 +40,17 @@ async function renderRoute(route) {
     return;
   }
   if (route.view === "server") showServerView();
+  else if (route.view === "privacy") showPrivacyView();
   else await showGameView(route);
+}
+
+function showView(view) {
+  el("gameView").hidden = view !== "game";
+  el("serverView").hidden = view !== "server";
+  el("privacyView").hidden = view !== "privacy";
+  // Only the game view has a game to pick.
+  el("gameSelector").hidden = view !== "game";
+  setActiveTab(view);
 }
 
 function setActiveTab(view) {
@@ -54,12 +64,14 @@ function resizeCharts(container) {
   container.querySelectorAll("canvas").forEach((canvas) => Chart.getChart(canvas)?.resize());
 }
 
-// /server shares the shell but no game state, so the selector is hidden rather than left showing a game.
+function showPrivacyView() {
+  stopServerStatus();
+  showView("privacy");
+  setTitle("privacy");
+}
+
 function showServerView() {
-  el("gameView").hidden = true;
-  el("serverView").hidden = false;
-  el("gameSelector").hidden = true;
-  setActiveTab("server");
+  showView("server");
 
   if (!serverViewReady) {
     serverViewReady = true;
@@ -89,10 +101,7 @@ function showServerView() {
 
 async function showGameView(route) {
   stopServerStatus();
-  el("serverView").hidden = true;
-  el("gameView").hidden = false;
-  el("gameSelector").hidden = false;
-  setActiveTab("game");
+  showView("game");
 
   if (!gameViewReady) {
     gameViewReady = true;

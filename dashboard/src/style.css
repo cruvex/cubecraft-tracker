@@ -1045,6 +1045,39 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 
 
 /* ================================================
+   Footer
+   ================================================ */
+.site-footer {
+  display: flex;
+  gap: 1rem;
+  max-width: 1100px;
+  margin: 1rem auto;
+  padding: 0 1rem;
+  font-size: 0.85rem;
+}
+
+.site-footer a {
+  color: var(--text-muted);
+}
+
+
+/* ================================================
+   Privacy
+   ================================================ */
+.privacy-card {
+  grid-column: 1 / -1;
+}
+
+.privacy-card p {
+  max-width: 70ch;
+}
+
+.privacy-card a {
+  color: var(--primary);
+}
+
+
+/* ================================================
    Utilities
    ================================================ */
 .loading-overlay {

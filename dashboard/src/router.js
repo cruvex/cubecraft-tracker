@@ -1,12 +1,14 @@
 // URL <-> app-state syncing. Path shapes:
 //   /games/:gameName/player/:ign   the game dashboard
 //   /server                        server-wide stats
+//   /privacy                       the privacy notice
 import { trackView } from "./analytics.js";
 import { state } from "./state.js";
 
 // Most specific first; a `:name` segment matches one path segment.
 const routes = [
   ["/server", "server"],
+  ["/privacy", "privacy"],
   ["/games/:gameName/player/:playerIgn", "game"],
   ["/games/:gameName", "game"],
   ["/", "game"],
@@ -119,6 +121,10 @@ export function setTitle(view) {
 
   if (view === "server") {
     document.title = `Server - ${SITE_NAME}`;
+    return;
+  }
+  if (view === "privacy") {
+    document.title = `Privacy - ${SITE_NAME}`;
     return;
   }
 
