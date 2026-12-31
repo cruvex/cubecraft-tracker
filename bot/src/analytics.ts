@@ -32,7 +32,8 @@ export function trackEvent(interaction: Interaction, name: string, data: Record<
     data: {
       ...data,
       place: context === null ? undefined : places[context],
-      server: guildId ? anonymize(guildId) : undefined,
+      // Short enough to fit on an Umami board.
+      server: guildId ? anonymize(guildId).slice(0, 8) : undefined,
     },
   };
 
