@@ -130,10 +130,32 @@ export async function savePlayerScores(
   });
 
   if (changes.length > 0) {
+    await saveReturnedNames(changes, uuidMap);
     await savePlayerTextures(readAt, [...board.values()], uuidMap);
   }
 
   return changes;
+}
+
+// Stores the name again for players who went back to an old one, so it becomes their newest.
+// Only when their score went up: a board keeps showing the old name until the player plays that game again.
+async function saveReturnedNames(changes: ScoreChange[], uuidMap: Map<string, string>) {
+  const played = changes.filter(({ from, to }) => from !== null && to > from);
+  if (played.length === 0) return;
+
+  const current: { player: string; name: string }[] = await sql`
+    SELECT DISTINCT ON (player) player::text AS player, name
+    FROM player_names
+    WHERE player IN ${sql(played.map(({ ign }) => uuidMap.get(ign)!))}
+    ORDER BY player, seen_at DESC
+  `;
+  const nameOf = new Map(current.map(({ player, name }) => [normalizeUuid(player), name]));
+
+  const returned = played
+    .map(({ ign }) => ({ ign, uuid: uuidMap.get(ign)! }))
+    .filter(({ ign, uuid }) => nameOf.get(normalizeUuid(uuid)) !== ign);
+
+  if (returned.length > 0) await insertCachedPlayers(returned);
 }
 
 // The timestamp guard stops a re-run or out-of-order import overwriting a newer texture.
