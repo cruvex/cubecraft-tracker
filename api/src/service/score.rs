@@ -129,7 +129,7 @@ impl ScoreService {
             "WITH {}, {GAINS_CTE}
              SELECT
                g.player::text AS uuid,
-               (SELECT player_ign FROM ign_history i WHERE i.player_uuid = g.player ORDER BY i.id DESC LIMIT 1) AS ign,
+               (SELECT name FROM player_names n WHERE n.player = g.player ORDER BY n.seen_at DESC LIMIT 1) AS ign,
                g.score_gain
              FROM gains g
              WHERE g.score_gain > 0
@@ -163,14 +163,14 @@ impl ScoreService {
         let query = format!(
             "WITH {},
              player_igns AS (
-               SELECT DISTINCT ON (player_uuid) player_uuid, player_ign
-               FROM ign_history
-               WHERE player_uuid = ANY($3::text[]::uuid[])
-               ORDER BY player_uuid, id DESC
+               SELECT DISTINCT ON (player) player, name
+               FROM player_names
+               WHERE player = ANY($3::text[]::uuid[])
+               ORDER BY player, seen_at DESC
              )
              SELECT
                p.player::text                  AS uuid,
-               pi.player_ign                   AS ign,
+               pi.name                         AS ign,
                GREATEST(p.first_seen, b.start) AS first_seen,
                COALESCE(p.last_seen, games.last_read_at) AS last_seen,
                p.score,
@@ -178,7 +178,7 @@ impl ScoreService {
              FROM player_scores p
              JOIN games ON games.id = p.game_id
              CROSS JOIN bounds b
-             LEFT JOIN player_igns pi ON pi.player_uuid = p.player
+             LEFT JOIN player_igns pi ON pi.player = p.player
              WHERE p.player = ANY($3::text[]::uuid[])
                AND p.game_id = $2::int
                AND (p.last_seen >= b.start OR (p.last_seen IS NULL AND games.last_read_at >= b.start))

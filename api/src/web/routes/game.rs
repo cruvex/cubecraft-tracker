@@ -173,23 +173,39 @@ async fn players_history(
 async fn player_scores(
     Path((id, player_id)): Path<(String, String)>,
     Query(params): Query<Params>,
+    State(game): State<GameService>,
     State(player): State<PlayerService>,
     State(score): State<ScoreService>,
 ) -> Result<Json<PlayerScores>> {
     const NOT_FOUND: AppError = AppError::NotFound("Player scores not found");
 
-    let resolved = player
-        .resolve(&player_id)
-        .await?
-        .ok_or(AppError::NotFound("Player not found"))?;
-
     let period = params.period();
     let id = game_id(&id)?;
     let period = period?;
 
-    let ign = player.ign_by_uuid(&resolved.uuid).await?.ok_or(NOT_FOUND)?;
+    // Whoever this board shows under the name comes first: the name may have a new owner by now.
+    let on_board = match parse_uuid(&player_id) {
+        Some(_) => None,
+        None => game
+            .board_places(id, std::slice::from_ref(&player_id))
+            .await?
+            .into_iter()
+            .next(),
+    };
+    let uuid = match on_board {
+        Some(place) => place.player,
+        None => {
+            player
+                .resolve(&player_id)
+                .await?
+                .ok_or(AppError::NotFound("Player not found"))?
+                .uuid
+        }
+    };
+
+    let ign = player.current_name(&uuid).await?.ok_or(NOT_FOUND)?;
     let bounds = bounds(period.as_deref(), params.number("days", 30.0));
-    let mut scores = score.player_scores(&resolved.uuid, ign, bounds, id).await?;
+    let mut scores = score.player_scores(&uuid, ign, bounds, id).await?;
 
     // A period reads back even with nothing in it, but the last days need a player on this board.
     if period.is_none() && scores.current.is_none() {

@@ -110,9 +110,9 @@ impl GameService {
                    past.score                              AS past_score,
                    past.position                           AS past_position,
                    (
-                     SELECT player_ign FROM ign_history i
-                     WHERE i.player_uuid = COALESCE(cur.player, past.player)
-                     ORDER BY i.id DESC
+                     SELECT name FROM player_names n
+                     WHERE n.player = COALESCE(cur.player, past.player)
+                     ORDER BY n.seen_at DESC
                      LIMIT 1
                    )                                       AS ign
                  FROM cur
@@ -151,15 +151,15 @@ impl GameService {
                    WHERE game_id = $1::int AND last_seen IS NULL
                  ),
                  named AS (
-                   SELECT DISTINCT ON (i.player_uuid) i.player_uuid, i.player_ign
-                   FROM ign_history i
-                   JOIN cur ON cur.player = i.player_uuid
-                   ORDER BY i.player_uuid, i.id DESC
+                   SELECT DISTINCT ON (n.player) n.player, n.name
+                   FROM player_names n
+                   JOIN cur ON cur.player = n.player
+                   ORDER BY n.player, n.seen_at DESC
                  )
-                 SELECT cur.player::text AS player, named.player_ign AS ign, cur.score, cur.position
+                 SELECT cur.player::text AS player, named.name AS ign, cur.score, cur.position
                  FROM cur
-                 JOIN named ON named.player_uuid = cur.player
-                 WHERE LOWER(named.player_ign) = ANY($2::text[])
+                 JOIN named ON named.player = cur.player
+                 WHERE LOWER(named.name) = ANY($2::text[])
                  ORDER BY cur.position",
             )
             .await?;

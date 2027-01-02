@@ -19,18 +19,14 @@ async fn player_leaderboards(
 ) -> Result<Json<PlayerLeaderboards>> {
     const NOT_FOUND: AppError = AppError::NotFound("Player not found");
 
-    // Leaderboard names first; a name only the mod has seen is the fallback.
-    let resolved = match player.resolve(&id).await? {
-        Some(resolved) => resolved,
-        None => player.observed_owner(&id).await?.ok_or(NOT_FOUND)?,
-    };
+    let resolved = player.resolve(&id).await?.ok_or(NOT_FOUND)?;
     // At the same time, as most of a query's cost is the trip to the database.
-    let (leaderboard_name, profile, games) = tokio::try_join!(
-        player.leaderboard_name(&resolved.uuid),
+    let (ign, profile, games) = tokio::try_join!(
+        player.current_name(&resolved.uuid),
         player.observed_profile(&resolved.uuid),
         player.leaderboards(&resolved.uuid),
     )?;
-    let ign = PlayerService::current_name(leaderboard_name, profile.as_ref()).ok_or(NOT_FOUND)?;
+    let ign = ign.ok_or(NOT_FOUND)?;
 
     Ok(Json(PlayerLeaderboards {
         player: resolved.uuid,

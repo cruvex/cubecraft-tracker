@@ -1,6 +1,5 @@
 use crate::app::error::Result;
 use crate::model::player::{ObservedProfile, PlayerGame, PlayerMatch};
-use chrono::{DateTime, Utc};
 use deadpool_postgres::Pool;
 use std::collections::HashMap;
 use uuid::Uuid;
@@ -39,29 +38,6 @@ impl PlayerService {
         }))
     }
 
-    /// A name the mod saw in game but no leaderboard has had: the player last seen with it.
-    pub async fn observed_owner(&self, name: &str) -> Result<Option<ResolvedPlayer>> {
-        let con = self.db_pool.get().await?;
-
-        let stmt = con
-            .prepare_cached(
-                "SELECT player::text AS player_uuid, name
-                 FROM player_observations
-                 WHERE LOWER(name) = LOWER($1::text)
-                 ORDER BY last_seen DESC
-                 LIMIT 1",
-            )
-            .await?;
-
-        Ok(con
-            .query_opt(&stmt, &[&name])
-            .await?
-            .map(|row| ResolvedPlayer {
-                uuid: row.get("player_uuid"),
-                ign: Some(row.get("name")),
-            }))
-    }
-
     /// The profile the mod last saw the player with.
     pub async fn observed_profile(&self, uuid: &str) -> Result<Option<ObservedProfile>> {
         let con = self.db_pool.get().await?;
@@ -95,12 +71,12 @@ impl PlayerService {
 
         let stmt = con
             .prepare_cached(
-                "SELECT DISTINCT ON (LOWER(player_ign))
-                   LOWER(player_ign) AS ign,
-                   player_uuid::text AS player_uuid
-                 FROM ign_history
-                 WHERE LOWER(player_ign) = ANY($1::text[])
-                 ORDER BY LOWER(player_ign), id DESC",
+                "SELECT DISTINCT ON (LOWER(name))
+                   LOWER(name) AS ign,
+                   player::text AS player_uuid
+                 FROM player_names
+                 WHERE LOWER(name) = ANY($1::text[])
+                 ORDER BY LOWER(name), seen_at DESC",
             )
             .await?;
 
@@ -112,64 +88,37 @@ impl PlayerService {
             .collect())
     }
 
-    /// The newest owner of a name, with the name spelled as stored.
+    /// The player last seen with a name, with the name spelled as stored.
     async fn ign_owner(&self, ign: &str) -> Result<Option<PlayerMatch>> {
         let con = self.db_pool.get().await?;
 
-        // Escaped because `_` is an ILIKE wildcard and common in names.
-        let pattern = ign
-            .replace('\\', "\\\\")
-            .replace('%', "\\%")
-            .replace('_', "\\_");
-
         let stmt = con
             .prepare_cached(
-                "SELECT player_uuid::text AS player_uuid, player_ign
-                 FROM ign_history
-                 WHERE player_ign ILIKE $1::text
-                 ORDER BY id DESC
+                "SELECT player::text AS player_uuid, name AS player_ign
+                 FROM player_names
+                 WHERE LOWER(name) = LOWER($1::text)
+                 ORDER BY seen_at DESC
                  LIMIT 1",
             )
             .await?;
 
         Ok(con
-            .query_opt(&stmt, &[&pattern])
+            .query_opt(&stmt, &[&ign])
             .await?
             .as_ref()
             .map(PlayerMatch::from))
     }
 
-    pub async fn ign_by_uuid(&self, uuid: &str) -> Result<Option<String>> {
-        Ok(self.leaderboard_name(uuid).await?.map(|(name, _)| name))
-    }
-
-    /// The most recent name, from a leaderboard or seen in game.
-    pub fn current_name(
-        leaderboard: Option<(String, Option<DateTime<Utc>>)>,
-        profile: Option<&ObservedProfile>,
-    ) -> Option<String> {
-        let observed = profile.map(|p| (p.name.clone(), Some(p.last_seen_at)));
-
-        leaderboard
-            .into_iter()
-            .chain(observed)
-            .max_by_key(|(_, seen)| *seen)
-            .map(|(name, _)| name)
-    }
-
-    /// The player's newest leaderboard name, and when a leaderboard first had it.
-    pub async fn leaderboard_name(
-        &self,
-        uuid: &str,
-    ) -> Result<Option<(String, Option<DateTime<Utc>>)>> {
+    /// The name the player was last seen with, on a leaderboard or in game.
+    pub async fn current_name(&self, uuid: &str) -> Result<Option<String>> {
         let con = self.db_pool.get().await?;
 
         let stmt = con
             .prepare_cached(
-                "SELECT id, player_ign
-                 FROM ign_history
-                 WHERE player_uuid = $1::text::uuid
-                 ORDER BY id DESC
+                "SELECT name
+                 FROM player_names
+                 WHERE player = $1::text::uuid
+                 ORDER BY seen_at DESC
                  LIMIT 1",
             )
             .await?;
@@ -177,7 +126,7 @@ impl PlayerService {
         Ok(con
             .query_opt(&stmt, &[&uuid])
             .await?
-            .map(|row| (row.get("player_ign"), created_at(row.get("id")))))
+            .map(|row| row.get("name")))
     }
 
     /// The player's spot on each game's most recent leaderboard; games they're not on are left out.
@@ -211,10 +160,10 @@ impl PlayerService {
         let stmt = con
             .prepare_cached(
                 "SELECT player_uuid::text AS player_uuid, player_ign FROM (
-                   SELECT DISTINCT ON (player_uuid) player_uuid, player_ign
-                   FROM public.ign_history
-                   WHERE player_ign ILIKE $1::text
-                   ORDER BY player_uuid, id DESC
+                   SELECT DISTINCT ON (player) player AS player_uuid, name AS player_ign
+                   FROM player_names
+                   WHERE name ILIKE $1::text
+                   ORDER BY player, seen_at DESC
                  ) sub
                  ORDER BY
                    CASE WHEN player_ign ILIKE $2::text THEN 0 ELSE 1 END,
@@ -230,12 +179,6 @@ impl PlayerService {
             .map(PlayerMatch::from)
             .collect())
     }
-}
-
-/// The scraper uses uuidv7 ids, which carry their creation time.
-fn created_at(id: Uuid) -> Option<DateTime<Utc>> {
-    let (seconds, nanos) = id.get_timestamp()?.to_unix();
-    DateTime::from_timestamp(seconds as i64, nanos)
 }
 
 #[cfg(test)]
