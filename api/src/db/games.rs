@@ -154,7 +154,7 @@ mod tests {
 
     #[test]
     fn accepts_the_real_file() {
-        assert_eq!(parse_games(GAMES_JSON).unwrap().len(), 17);
+        assert_eq!(parse_games(GAMES_JSON).unwrap().len(), 16);
     }
 
     #[test]

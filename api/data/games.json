@@ -144,18 +144,6 @@
     "flags": []
   },
   {
-    "id": 13,
-    "name": "main_lobby",
-    "displayName": "Main Lobby",
-    "aliases": ["cubecraft"],
-    "scoreType": "",
-    "active": false,
-    "hasLeaderboard": false,
-    "menuName": null,
-    "mode": null,
-    "flags": ["no_pre_game_state"]
-  },
-  {
     "id": 14,
     "name": "lucky_pillars",
     "displayName": "Lucky Pillars",
