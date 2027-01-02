@@ -161,16 +161,18 @@ async function saveBoard(board: Board, signal: AbortSignal): Promise<BoardReport
 
   const uuidMap = await resolvePlayerUUIDs(board.rows.map((row) => row.player), signal);
 
-  // player_scores.player is a uuid column, so an unresolved player cannot be stored at all.
+  // player_scores.player is a uuid column, so a row whose player has none is left out.
+  const resolved = board.rows.filter((row) => uuidMap.has(row.player));
   const notFound = board.rows.filter((row) => !uuidMap.has(row.player)).map((row) => row.player);
-  if (notFound.length > 0) {
-    return { game, status: "unresolved", resolved: board.rows.length - notFound.length, total: board.rows.length, notFound };
-  }
 
-  const changes = await savePlayerScores(board.game.id, board.readAt, board.rows, uuidMap);
+  const changes = await savePlayerScores(board.game.id, board.readAt, resolved, uuidMap);
 
   for (const { ign, from, to } of changes) {
     if (from !== null && to < from) console.warn(`[cubecraft] ${game}: ${ign} went down from ${from} to ${to}`);
+  }
+
+  if (notFound.length > 0) {
+    return { game, status: "unresolved", resolved: resolved.length, total: board.rows.length, notFound };
   }
 
   return changes.length > 0 ? { game, status: "saved", changed: changes.length } : { game, status: "unchanged" };

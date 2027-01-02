@@ -15,7 +15,7 @@ export type BoardReport = { game: string } & (
   | { status: "saved"; changed: number }
   | { status: "unchanged" }
   | { status: "partial"; rows: number }
-  // notFound goes to scrape_runs only: the Discord post does not name players.
+  // Saved without the players in notFound, who go to scrape_runs only: the Discord post does not name players.
   | { status: "unresolved"; resolved: number; total: number; notFound: string[] }
   | { status: "failed"; error: string }
   // The board was read but saving it threw.
@@ -105,7 +105,7 @@ function problemsEmbed(report: Extract<RunReport, { kind: "run" }>) {
 
   return {
     title: problems.length > 0
-      ? `${problems.length} leaderboard${problems.length === 1 ? "" : "s"} skipped`
+      ? `${problems.length} leaderboard${problems.length === 1 ? "" : "s"} with problems`
       : others.map((f) => f.name).join(", "),
     color,
     fields,
@@ -136,7 +136,7 @@ function reason(p: Problem): string {
     case "partial":
       return `Stopped loading after ${count(p.rows)} players`;
     case "unresolved":
-      return `${count(p.total - p.resolved)} of ${count(p.total)} names unmatched`;
+      return `${count(p.total - p.resolved)} of ${count(p.total)} names unmatched, the rest was saved`;
     case "failed":
       return p.error;
     case "crashed":
